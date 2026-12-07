@@ -58,10 +58,10 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
 
   const modeLabel =
     gameMode === 'DAILY_CHALLENGE'
-      ? 'DAILY CHALLENGE'
+      ? 'DAILY'
       : gameMode === 'PASS_AND_PLAY'
-      ? '2P PASS & PLAY'
-      : '1P MEGA BATTLE';
+      ? '2P'
+      : '1P';
 
   const commentaryColorClass =
     commentaryTone === 'emerald'
@@ -80,138 +80,118 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
   return (
     <section
       aria-label="Arcade Scoreboard"
-      className="pixel-box bg-[#0c1120] border-amber-400/90 p-2 sm:p-2.5 flex flex-col gap-1.5"
+      className="shrink-0 pixel-box bg-[#0c1120] border-amber-400/90 p-2 flex flex-col gap-1.5"
     >
-      {/* Top Stadium LED Row */}
       {isPassPlay ? (
         <>
-          {/* Unmistakable Turn Ownership Bar */}
           <div
-            className={`px-3 py-1.5 border-2 flex flex-wrap items-center justify-between gap-2 ${
+            className={`h-7 px-2.5 border-2 flex items-center justify-between gap-2 overflow-hidden whitespace-nowrap ${
               activePlayer === 1
                 ? 'bg-amber-400 text-slate-950 border-white'
                 : 'bg-sky-400 text-slate-950 border-white'
             }`}
           >
-            <div className="flex items-center gap-2 font-pixel text-[10px] sm:text-xs">
-              <Users className="w-4 h-4 shrink-0" />
-              <span>
-                NOW SHOOTING: PLAYER {activePlayer} — {activeName}
+            <div className="flex items-center gap-1.5 font-pixel text-[9px] sm:text-[10px] min-w-0 truncate">
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                NOW SHOOTING: P{activePlayer} · {activeName}
               </span>
             </div>
-            <span className="font-retro text-base sm:text-lg font-bold leading-none">
-              FIRST TO {PASS_PLAY_WIN_SCORE} PTS · LVL {levelConfig.level}
+            <span className="font-retro text-base font-bold leading-none shrink-0">
+              TO {PASS_PLAY_WIN_SCORE} PTS · LVL {levelConfig.level}
             </span>
           </div>
 
-          <div className="grid grid-cols-12 gap-2 items-stretch">
-            {/* Player 1 Plaque */}
+          <div className="grid grid-cols-12 gap-2 items-stretch h-[52px]">
             <div
-              className={`col-span-6 pixel-box-dark px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all ${
+              className={`col-span-6 pixel-box-dark px-2.5 py-1 flex items-center justify-between gap-2 overflow-hidden ${
                 activePlayer === 1
                   ? 'border-amber-300 bg-[#1e2745] ring-2 ring-amber-300/60'
                   : 'opacity-45 bg-[#090d18]'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-4 h-7 border border-white/70 flex flex-col shrink-0">
+                <div className="w-3.5 h-6 border border-white/70 flex flex-col shrink-0">
                   <div className="flex-1" style={{ backgroundColor: kit1.jerseyColor }} />
                   <div className="flex-1" style={{ backgroundColor: kit1.shortsColor }} />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-pixel text-[8px] sm:text-[9px] text-amber-300 flex items-center gap-1.5">
-                    <span>P1</span>
-                    {activePlayer === 1 ? (
-                      <span className="text-emerald-300 animate-pulse">▶ ACTIVE</span>
-                    ) : (
-                      <span className="text-slate-500">WAITING</span>
-                    )}
+                  <div className="font-pixel text-[8px] text-amber-300 whitespace-nowrap">
+                    P1 {activePlayer === 1 ? '▶ ACTIVE' : 'WAITING'}
                   </div>
-                  <div className="font-retro text-lg sm:text-xl text-white leading-none truncate mt-0.5">
+                  <div className="font-retro text-lg text-white leading-none truncate">
                     {kit1.teamName.trim() || 'TEAM 1'}
                   </div>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <div className="font-pixel text-xl sm:text-2xl text-amber-300 tabular-nums leading-none">
+                <div className="font-pixel text-xl text-amber-300 tabular-nums leading-none">
                   {String(p1Score).padStart(2, '0')}
                 </div>
-                <div className="font-retro text-sm text-slate-400 leading-none mt-0.5 tabular-nums">
-                  / {PASS_PLAY_WIN_SCORE} PTS
+                <div className="font-retro text-xs text-slate-400 leading-none tabular-nums">
+                  /{PASS_PLAY_WIN_SCORE}
                 </div>
               </div>
             </div>
 
-            {/* Player 2 Plaque */}
             <div
-              className={`col-span-6 pixel-box-dark px-2.5 py-1.5 flex items-center justify-between gap-2 transition-all ${
+              className={`col-span-6 pixel-box-dark px-2.5 py-1 flex items-center justify-between gap-2 overflow-hidden ${
                 activePlayer === 2
                   ? 'border-sky-300 bg-[#192b49] ring-2 ring-sky-300/60'
                   : 'opacity-45 bg-[#090d18]'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-4 h-7 border border-white/70 flex flex-col shrink-0">
+                <div className="w-3.5 h-6 border border-white/70 flex flex-col shrink-0">
                   <div className="flex-1" style={{ backgroundColor: kit2.jerseyColor }} />
                   <div className="flex-1" style={{ backgroundColor: kit2.shortsColor }} />
                 </div>
                 <div className="min-w-0">
-                  <div className="font-pixel text-[8px] sm:text-[9px] text-sky-300 flex items-center gap-1.5">
-                    <span>P2</span>
-                    {activePlayer === 2 ? (
-                      <span className="text-emerald-300 animate-pulse">▶ ACTIVE</span>
-                    ) : (
-                      <span className="text-slate-500">WAITING</span>
-                    )}
+                  <div className="font-pixel text-[8px] text-sky-300 whitespace-nowrap">
+                    P2 {activePlayer === 2 ? '▶ ACTIVE' : 'WAITING'}
                   </div>
-                  <div className="font-retro text-lg sm:text-xl text-white leading-none truncate mt-0.5">
+                  <div className="font-retro text-lg text-white leading-none truncate">
                     {kit2.teamName.trim() || 'TEAM 2'}
                   </div>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <div className="font-pixel text-xl sm:text-2xl text-sky-300 tabular-nums leading-none">
+                <div className="font-pixel text-xl text-sky-300 tabular-nums leading-none">
                   {String(p2Score).padStart(2, '0')}
                 </div>
-                <div className="font-retro text-sm text-slate-400 leading-none mt-0.5 tabular-nums">
-                  / {PASS_PLAY_WIN_SCORE} PTS
+                <div className="font-retro text-xs text-slate-400 leading-none tabular-nums">
+                  /{PASS_PLAY_WIN_SCORE}
                 </div>
               </div>
             </div>
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-12 gap-2 items-stretch">
+        <div className="grid grid-cols-12 gap-1.5 items-stretch h-[54px]">
           {/* Giant LED Score Counter */}
-          <div className="col-span-5 sm:col-span-4 pixel-box-dark px-2.5 py-1.5 flex items-center justify-between gap-2 bg-[#070b16] border-amber-400/70">
+          <div className="col-span-4 pixel-box-dark px-2 sm:px-2.5 py-1 flex items-center justify-between gap-1.5 bg-[#070b16] border-amber-400/70 overflow-hidden">
             <div className="min-w-0">
-              <div className="font-pixel text-[8px] sm:text-[9px] text-amber-300 truncate">
+              <div className="font-pixel text-[8px] text-amber-300 truncate">
                 {kit1.teamName.trim() || 'METRO BALLERS'}
               </div>
-              <div className="font-retro text-base text-slate-400 leading-none mt-0.5">
-                SCORE · {fgPct}% FG
+              <div className="font-retro text-sm sm:text-base text-slate-400 leading-none mt-0.5 whitespace-nowrap">
+                {fgPct}% FG · {modeLabel}
               </div>
             </div>
-            <div className="text-right shrink-0">
-              <span className="font-pixel text-2xl sm:text-3xl text-amber-300 tabular-nums leading-none drop-shadow-[2px_2px_0px_#7c2d12]">
-                {String(p1Score).padStart(3, '0')}
-              </span>
-            </div>
+            <span className="font-pixel text-xl sm:text-2xl text-amber-300 tabular-nums leading-none shrink-0 drop-shadow-[2px_2px_0px_#7c2d12]">
+              {String(p1Score).padStart(3, '0')}
+            </span>
           </div>
 
           {/* Center Level & Progress Info */}
-          <div className="col-span-7 sm:col-span-4 pixel-box-dark px-2.5 py-1.5 flex flex-col justify-center">
-            <div className="flex items-center justify-between gap-1 font-pixel text-[8px]">
-              <span className="text-emerald-300 truncate">
-                LVL {levelConfig.level}: {levelConfig.title}
-              </span>
-              <span className="text-sky-300 shrink-0 hidden md:inline">{modeLabel}</span>
+          <div className="col-span-4 pixel-box-dark px-2 sm:px-2.5 py-1 flex flex-col justify-center overflow-hidden">
+            <div className="font-pixel text-[7px] sm:text-[8px] text-emerald-300 truncate">
+              LVL {levelConfig.level}: {levelConfig.title}
             </div>
 
-            {/* Dual Progress Bars */}
-            <div className="grid grid-cols-2 gap-2 mt-1.5">
+            <div className="grid grid-cols-2 gap-1.5 mt-1">
               <div>
-                <div className="flex justify-between font-retro text-sm leading-none text-slate-300 mb-0.5 tabular-nums">
+                <div className="flex justify-between font-retro text-xs leading-none text-slate-300 mb-0.5 tabular-nums whitespace-nowrap">
                   <span>LVL</span>
                   <span>
                     {levelScore}/{levelConfig.pointsNeeded}
@@ -225,7 +205,7 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
                 </div>
               </div>
               <div>
-                <div className="flex justify-between font-retro text-sm leading-none text-slate-300 mb-0.5 tabular-nums">
+                <div className="flex justify-between font-retro text-xs leading-none text-slate-300 mb-0.5 tabular-nums whitespace-nowrap">
                   <span>GOAL</span>
                   <span>
                     {p1Score}/{WIN_SCORE}
@@ -241,15 +221,15 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
             </div>
           </div>
 
-          {/* Right: Prominent Digital Clock + Streak / Heat */}
-          <div className="col-span-12 sm:col-span-4 pixel-box-dark px-2.5 py-1.5 flex items-center justify-between gap-2 bg-[#070b16]">
-            <div>
-              <div className="flex items-center gap-1 font-pixel text-[8px] text-slate-400">
+          {/* Right: Digital Clock + Non-wrapping Heat Meter */}
+          <div className="col-span-4 pixel-box-dark px-2 sm:px-2.5 py-1 flex items-center justify-between gap-2 bg-[#070b16] overflow-hidden">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1 font-pixel text-[7px] sm:text-[8px] text-slate-400 whitespace-nowrap">
                 <Clock className="w-3 h-3 shrink-0 text-amber-300" />
-                <span>{isFinalHour ? 'FINAL HOUR!' : 'MIDNIGHT CLOCK'}</span>
+                <span>{isFinalHour ? 'FINAL HR!' : 'CLOCK'}</span>
               </div>
               <div
-                className={`font-pixel text-sm tabular-nums mt-0.5 leading-none ${
+                className={`font-pixel text-[11px] sm:text-xs tabular-nums mt-0.5 leading-none whitespace-nowrap ${
                   isFinalHour
                     ? 'text-rose-400 animate-pulse'
                     : isUrgent
@@ -261,24 +241,26 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
               </div>
             </div>
 
-            <div className="text-right">
-              <div className="font-pixel text-[8px] text-slate-400">HEAT METER</div>
+            <div className="text-right shrink-0">
+              <div className="font-pixel text-[7px] sm:text-[8px] text-slate-400 whitespace-nowrap">
+                HEAT
+              </div>
               {onFireShotsLeft > 0 ? (
-                <div className="font-pixel text-[9px] text-orange-400 flex items-center justify-end gap-1 mt-0.5 animate-pulse">
-                  <Flame className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span>ON FIRE ({onFireShotsLeft})</span>
+                <div className="font-pixel text-[8px] sm:text-[9px] text-orange-400 flex items-center justify-end gap-1 mt-0.5 whitespace-nowrap">
+                  <Flame className="w-3 h-3 text-amber-300 shrink-0" />
+                  <span>FIRE({onFireShotsLeft})</span>
                 </div>
               ) : (
-                <div className="flex items-center justify-end gap-1 mt-1">
+                <div className="flex items-center justify-end gap-0.5 mt-1 whitespace-nowrap">
                   {[0, 1, 2].map((idx) => (
                     <span
                       key={idx}
-                      className={`w-3.5 h-2 border border-slate-600 ${
+                      className={`w-2.5 h-2 border border-slate-600 ${
                         streak > idx ? 'bg-orange-400 border-amber-200' : 'bg-slate-900'
                       }`}
                     />
                   ))}
-                  <span className="font-retro text-base leading-none text-slate-300 ml-1 tabular-nums">
+                  <span className="font-retro text-sm leading-none text-slate-300 ml-0.5 tabular-nums">
                     x{streak}
                   </span>
                 </div>
@@ -288,29 +270,29 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
         </div>
       )}
 
-      {/* Live Arcade Announcer Commentary + Status Ticker */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 bg-[#070b15] border border-slate-700/80 font-retro text-base sm:text-lg leading-none">
-        <div className={`flex items-center gap-2 min-w-0 font-bold ${commentaryColorClass}`}>
+      {/* Fixed Single-Line Broadcast Commentary + Status Ticker (Never Wraps!) */}
+      <div className="h-7 px-2 bg-[#070b15] border border-slate-700/80 flex items-center justify-between gap-2 overflow-hidden whitespace-nowrap font-retro text-base leading-none">
+        <div className={`flex items-center gap-1.5 min-w-0 flex-1 font-bold ${commentaryColorClass}`}>
           <Mic className="w-3.5 h-3.5 shrink-0 text-white" />
           <span className="truncate">&ldquo;{commentaryText}&rdquo;</span>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
           {isMoneyBall && (
             <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
-              <Sparkles className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              <span>MONEY BALL (6 PTS)</span>
+              <Sparkles className="w-3 h-3 text-rose-400 shrink-0" />
+              <span>6PT MONEY</span>
             </span>
           )}
           {onFireShotsLeft > 0 && (
             <span className="inline-flex items-center gap-1 text-orange-300 font-bold">
-              <Flame className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-              <span>ON FIRE ({onFireShotsLeft})</span>
+              <Flame className="w-3 h-3 text-amber-400 shrink-0" />
+              <span>FIRE({onFireShotsLeft})</span>
             </span>
           )}
           {gustWarning && (
             <span className="inline-flex items-center gap-1 text-sky-300 font-bold animate-pulse">
-              <Wind className="w-3.5 h-3.5 shrink-0" />
+              <Wind className="w-3 h-3 shrink-0" />
               <span>{gustWarning}</span>
             </span>
           )}

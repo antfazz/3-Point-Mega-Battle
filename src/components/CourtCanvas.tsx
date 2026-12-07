@@ -1346,12 +1346,12 @@ export const CourtCanvas: React.FC<CourtCanvasProps> = ({
   }, []);
 
   return (
-    <div className="relative w-full overflow-hidden pixel-box bg-[#090b12] flex items-center justify-center">
+    <div className="relative flex-1 min-h-0 w-full overflow-hidden pixel-box bg-[#090b12] flex items-center justify-center">
       <canvas
         ref={canvasRef}
         width={CANVAS_W}
         height={CANVAS_H}
-        className="pixelated block w-auto max-w-full h-auto max-h-[38vh] sm:max-h-[42vh] lg:max-h-[44vh] aspect-[16/10] mx-auto"
+        className="pixelated block w-full h-full object-contain"
       />
       <div className="crt-scanlines absolute inset-0" />
     </div>

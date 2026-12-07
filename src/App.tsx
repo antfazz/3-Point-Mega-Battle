@@ -1068,10 +1068,12 @@ export default function App() {
           focusGameSurface();
         }
       }}
-      className="min-h-screen bg-[#0e111b] text-[#f8f4e3] flex flex-col outline-none"
+      className={`${
+        phase === 'SETUP' ? 'min-h-screen' : 'h-dvh overflow-hidden'
+      } bg-[#0e111b] text-[#f8f4e3] flex flex-col outline-none`}
     >
       {/* Compact Arcade Top Bar */}
-      <header className="w-full border-b-2 border-slate-800 bg-[#121626] px-3 sm:px-5 py-1.5">
+      <header className="shrink-0 w-full border-b-2 border-slate-800 bg-[#121626] px-3 sm:px-5 py-1.5">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="font-pixel text-[10px] sm:text-xs text-amber-300 whitespace-nowrap shrink-0">
@@ -1175,7 +1177,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col justify-center">
+      <main className={`flex-1 min-h-0 flex flex-col ${phase === 'SETUP' ? 'justify-center' : ''}`}>
         {phase === 'SETUP' ? (
           <SetupScreen
             gameMode={gameMode}
@@ -1195,7 +1197,7 @@ export default function App() {
             leaderboardCount={leaderboard.length}
           />
         ) : (
-          <div className="w-full max-w-5xl mx-auto px-2.5 sm:px-4 py-1.5 sm:py-2 flex flex-col gap-2">
+          <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto px-2 sm:px-3 py-1.5 flex flex-col gap-1.5">
             {/* Prominent 16-Bit Arcade Scoreboard */}
             <ScoreboardBanner
               gameMode={gameMode}

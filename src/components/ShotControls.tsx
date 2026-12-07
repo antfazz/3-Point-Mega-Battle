@@ -106,7 +106,7 @@ export const ShotControls: React.FC<ShotControlsProps> = ({
 
   return (
     <div
-      className={`pixel-box p-2.5 sm:p-3 flex flex-col gap-2 ${
+      className={`shrink-0 pixel-box p-2 sm:p-2.5 flex flex-col gap-1.5 ${
         gameMode === 'PASS_AND_PLAY'
           ? activePlayer === 1
             ? 'border-amber-300'
@@ -114,59 +114,72 @@ export const ShotControls: React.FC<ShotControlsProps> = ({
           : ''
       }`}
     >
-      {/* Top Row: Spot Tracker + Active Player + Weather Readout */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b-2 border-slate-700 pb-1.5">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {gameMode === 'PASS_AND_PLAY' && (
-            <span
-              className={`font-pixel text-[9px] sm:text-[10px] px-2 py-0.5 border border-white ${
-                activePlayer === 1 ? 'bg-amber-400 text-slate-950' : 'bg-sky-400 text-slate-950'
-              }`}
-            >
-              P{activePlayer}: {activeTeamName}
+      {/* Fixed 2-Line Non-Wrapping Header (Zero Layout Jump!) */}
+      <div className="flex flex-col gap-1 border-b-2 border-slate-700 pb-1.5">
+        <div className="h-5 flex items-center justify-between gap-2 overflow-hidden whitespace-nowrap">
+          <div className="flex items-center gap-2 min-w-0 truncate">
+            {gameMode === 'PASS_AND_PLAY' && (
+              <span
+                className={`font-pixel text-[8px] px-1.5 py-0.5 border border-white shrink-0 ${
+                  activePlayer === 1 ? 'bg-amber-400 text-slate-950' : 'bg-sky-400 text-slate-950'
+                }`}
+              >
+                P{activePlayer}: {activeTeamName}
+              </span>
+            )}
+            <span className="font-pixel text-[9px] sm:text-[10px] text-amber-300 shrink-0">
+              SPOT {currentSpotId + 1}/5: {spot.shortName}
             </span>
-          )}
-          <span className="font-pixel text-[10px] text-amber-300">
-            SPOT {currentSpotId + 1}/5: {spot.shortName}
-          </span>
-          <span className="font-retro text-lg leading-none text-slate-300">
-            {spot.angleLabel} · Ball {ballsPerSpot - ballsLeftAtSpot + 1}/{ballsPerSpot}
-          </span>
-          {isMoneyBall && (
-            <span className="inline-flex items-center gap-1 font-pixel text-[9px] text-amber-300">
-              <Sparkles className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-              MONEY BALL (6 PTS)
+            <span className="font-retro text-base sm:text-lg leading-none text-slate-300 truncate">
+              {spot.angleLabel} · Ball {ballsPerSpot - ballsLeftAtSpot + 1}/{ballsPerSpot}
             </span>
-          )}
-          {onFire && (
-            <span className="inline-flex items-center gap-1 font-pixel text-[9px] text-orange-400">
-              <Flame className="w-3.5 h-3.5 shrink-0" />
-              ON FIRE
-            </span>
-          )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 font-pixel text-[8px] sm:text-[9px]">
+            {isMoneyBall && (
+              <span className="inline-flex items-center gap-1 text-amber-300">
+                <Sparkles className="w-3 h-3 text-rose-400 shrink-0" />
+                <span>MONEY 6PT</span>
+              </span>
+            )}
+            {onFire && (
+              <span className="inline-flex items-center gap-1 text-orange-400">
+                <Flame className="w-3 h-3 shrink-0" />
+                <span>ON FIRE</span>
+              </span>
+            )}
+            {!isMoneyBall && !onFire && (
+              <span className="font-retro text-base leading-none text-slate-400">
+                3 PT RACK
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 font-retro text-lg leading-none">
-          {gustWarning && (
-            <span className="text-amber-300 font-bold animate-pulse">{gustWarning} ·</span>
-          )}
-          <span className="inline-flex items-center gap-1 text-sky-300">
-            <Wind className="w-4 h-4 shrink-0" />
-            <span className="tabular-nums">{weather.windSpeed} MPH</span>
-            <span className="text-slate-300">{formatWindDirection(weather.windAngleDeg)}</span>
-          </span>
-          <span className="text-slate-600" aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1 text-blue-300">
-            {weather.rain === 'clear' ? (
-              <Sun className="w-4 h-4 text-amber-300 shrink-0" />
-            ) : (
-              <CloudRain className="w-4 h-4 text-sky-400 shrink-0" />
-            )}
-            <span>{rainLabel}</span>
-          </span>
-          <span className="text-slate-600" aria-hidden="true">·</span>
-          <span className="text-emerald-300">
-            {difficultyTierLabel} ({effectiveWidth}%)
+        <div className="h-5 flex items-center justify-between gap-2 overflow-hidden whitespace-nowrap font-retro text-base sm:text-lg leading-none">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1 text-sky-300 shrink-0">
+              <Wind className="w-3.5 h-3.5 shrink-0" />
+              <span className="tabular-nums">{weather.windSpeed} MPH</span>
+              <span className="text-slate-300">{formatWindDirection(weather.windAngleDeg)}</span>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1 text-blue-300 shrink-0">
+              {weather.rain === 'clear' ? (
+                <Sun className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              ) : (
+                <CloudRain className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              )}
+              <span>{rainLabel}</span>
+            </span>
+            <span className="text-slate-600" aria-hidden="true">·</span>
+            <span className="text-emerald-300 truncate">
+              {difficultyTierLabel} ({effectiveWidth}%)
+            </span>
+          </div>
+
+          <span className="font-bold text-amber-300 shrink-0">
+            {gustWarning ? gustWarning : ''}
           </span>
         </div>
       </div>
