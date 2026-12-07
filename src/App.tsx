@@ -276,8 +276,9 @@ export default function App() {
     }
   }, [achProgress]);
 
-  // Dynamic MIDI intensity, On Fire speed boost & Victory fanfare
+  // Dynamic MIDI intensity, On Fire speed boost, Pause mute & Victory fanfare
   useEffect(() => {
+    soundEngine.setPaused(phase === 'PAUSED');
     soundEngine.setVictoryMode(phase === 'VICTORY');
     soundEngine.setOnFire(isOnFire && phase === 'PLAYING');
     if (phase === 'SETUP') {
@@ -1206,7 +1207,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  soundEngine.playButtonClick(500);
+                  soundEngine.setPaused(true);
                   setPhase('PAUSED');
                 }}
                 aria-label="Pause Game"
@@ -1465,6 +1466,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                soundEngine.setPaused(false);
                 soundEngine.playButtonClick(680);
                 setPhase('PLAYING');
               }}
@@ -1475,7 +1477,10 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={startNewDay}
+              onClick={() => {
+                soundEngine.setPaused(false);
+                startNewDay();
+              }}
               className="pixel-btn min-h-[48px] bg-amber-400 hover:bg-amber-300 text-slate-950 font-pixel text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
@@ -1484,6 +1489,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                soundEngine.setPaused(false);
                 soundEngine.playButtonClick(500);
                 setPhase('SETUP');
               }}
