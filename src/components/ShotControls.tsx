@@ -86,7 +86,7 @@ export const ShotControls: React.FC<ShotControlsProps> = ({
 
   const difficultyTierLabel =
     levelNumber === 1
-      ? 'EASY WIDE'
+      ? 'WARMUP'
       : levelNumber === 2
       ? 'MEDIUM'
       : levelNumber === 3

@@ -394,7 +394,17 @@ export const CourtCanvas: React.FC<CourtCanvasProps> = ({
         } else {
           soundEngine.playScoreChime();
         }
-        soundEngine.playCrowdCheer(b.isMoneyBall || b.bullseye || propsRef.current.onFire);
+        const isImpressive =
+          swish ||
+          bank ||
+          b.isMoneyBall ||
+          b.bullseye ||
+          propsRef.current.onFire ||
+          propsRef.current.streak >= 1 ||
+          propsRef.current.weather.windSpeed >= 12 ||
+          propsRef.current.weather.rain === 'rain' ||
+          propsRef.current.weather.rain === 'storm';
+        soundEngine.playCrowdCheer(isImpressive);
         soundEngine.triggerHaptic('success');
       } else if (b.rimHits > 0) {
         label = 'RIM OUT!';

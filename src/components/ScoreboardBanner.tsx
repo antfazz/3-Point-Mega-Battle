@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, Flame, Mic, Sparkles, Users, Wind } from 'lucide-react';
 import {
+  DAILY_WIN_SCORE,
   formatClockTime,
   PASS_PLAY_WIN_SCORE,
   TOTAL_GAME_MINUTES,
@@ -24,6 +25,7 @@ interface ScoreboardBannerProps {
   onFireShotsLeft: number;
   isMoneyBall: boolean;
   gustWarning: string | null;
+  dailyTwistLabel?: string;
   commentaryText: string;
   commentaryTone: 'amber' | 'emerald' | 'rose' | 'sky';
 }
@@ -44,11 +46,17 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
   onFireShotsLeft,
   isMoneyBall,
   gustWarning,
+  dailyTwistLabel,
   commentaryText,
   commentaryTone,
 }) => {
   const isPassPlay = gameMode === 'PASS_AND_PLAY';
-  const targetWin = isPassPlay ? PASS_PLAY_WIN_SCORE : WIN_SCORE;
+  const isDaily = gameMode === 'DAILY_CHALLENGE';
+  const targetWin = isPassPlay
+    ? PASS_PLAY_WIN_SCORE
+    : isDaily
+    ? DAILY_WIN_SCORE
+    : WIN_SCORE;
   const isFinalHour = !isPassPlay && clockMinutes >= TOTAL_GAME_MINUTES - 60;
   const isUrgent = !isPassPlay && clockMinutes >= TOTAL_GAME_MINUTES - 90;
 
@@ -56,12 +64,7 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
   const totalPct = Math.min(100, Math.round((p1Score / targetWin) * 100));
   const fgPct = shotsTaken > 0 ? Math.round((shotsMade / shotsTaken) * 100) : 0;
 
-  const modeLabel =
-    gameMode === 'DAILY_CHALLENGE'
-      ? 'DAILY'
-      : gameMode === 'PASS_AND_PLAY'
-      ? '2P'
-      : '1P';
+  const modeLabel = isDaily ? 'DAILY' : isPassPlay ? '2P' : '1P';
 
   const commentaryColorClass =
     commentaryTone === 'emerald'
@@ -186,7 +189,9 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
           {/* Center Level & Progress Info */}
           <div className="col-span-4 pixel-box-dark px-2 sm:px-2.5 py-1 flex flex-col justify-center overflow-hidden">
             <div className="font-pixel text-[7px] sm:text-[8px] text-emerald-300 truncate">
-              LVL {levelConfig.level}: {levelConfig.title}
+              {isDaily && dailyTwistLabel
+                ? `DAILY · ${dailyTwistLabel}`
+                : `LVL ${levelConfig.level}: ${levelConfig.title}`}
             </div>
 
             <div className="grid grid-cols-2 gap-1.5 mt-1">
@@ -208,7 +213,7 @@ export const ScoreboardBanner: React.FC<ScoreboardBannerProps> = ({
                 <div className="flex justify-between font-retro text-xs leading-none text-slate-300 mb-0.5 tabular-nums whitespace-nowrap">
                   <span>GOAL</span>
                   <span>
-                    {p1Score}/{WIN_SCORE}
+                    {p1Score}/{targetWin}
                   </span>
                 </div>
                 <div className="h-2 bg-[#05070e] border border-slate-600 overflow-hidden">

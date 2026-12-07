@@ -15,7 +15,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { MusicStyle, soundEngine } from './audio/soundEngine';
+import { CommentaryGender, MusicStyle, soundEngine } from './audio/soundEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { CourtCanvas, PendingShotPayload } from './components/CourtCanvas';
 import { LeaderboardModal } from './components/LeaderboardModal';
@@ -29,9 +29,11 @@ import { PixelTrophy, VictoryConfettiCanvas } from './components/VictoryCelebrat
 import {
   ACHIEVEMENTS,
   createSeededRandom,
+  DAILY_WIN_SCORE,
   DEFAULT_KIT,
   DEFAULT_P2_KIT,
   formatClockTime,
+  getDailyChallengeBrief,
   getTodayDateKey,
   IN_GAME_MINUTES_PER_REAL_SECOND,
   LEVEL_CONFIGS,
@@ -169,6 +171,9 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [hapticsOn, setHapticsOn] = useState(true);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [voiceGender, setVoiceGender] = useState<CommentaryGender>(() =>
+    soundEngine.getVoiceGender()
+  );
   const [musicStyle, setMusicStyle] = useState<MusicStyle>(() => soundEngine.getMusicStyle());
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showAchievements, setShowAchievements] = useState(false);
@@ -221,11 +226,34 @@ export default function App() {
     }
   }, []);
 
+  const dailyBrief = getDailyChallengeBrief();
+  const isDailyChallenge = gameMode === 'DAILY_CHALLENGE';
   const currentLevelCfg = LEVEL_CONFIGS[levelIdx] ?? LEVEL_CONFIGS[0];
   const activeKit = gameMode === 'PASS_AND_PLAY' && activePlayer === 2 ? kit2 : kit;
+  const activeCourtTheme = isDailyChallenge ? dailyBrief.courtTheme.id : courtTheme;
   const activeStreak = gameMode === 'PASS_AND_PLAY' && activePlayer === 2 ? p2Streak : streak;
-  const isMoneyBall = ballsLeftAtSpot === 1;
+  const isMoneyBall =
+    isDailyChallenge && dailyBrief.twistId === 'DOUBLE_MONEY'
+      ? ballsLeftAtSpot <= 2
+      : ballsLeftAtSpot === 1;
   const isOnFire = onFireShotsLeft > 0;
+  const effectiveTargetZoneWidth =
+    isDailyChallenge && dailyBrief.twistId === 'SNIPER_NIGHT'
+      ? Math.max(8, currentLevelCfg.targetZoneWidth - 4)
+      : currentLevelCfg.targetZoneWidth;
+
+  const applyDailyWeatherTwist = useCallback(
+    (w: WeatherState): WeatherState => {
+      if (gameMode === 'DAILY_CHALLENGE' && dailyBrief.twistId === 'GALE_GAUNTLET') {
+        return {
+          ...w,
+          windSpeed: Math.min(26, w.windSpeed + 6),
+        };
+      }
+      return w;
+    },
+    [gameMode, dailyBrief.twistId]
+  );
 
   // Save customizations
   useEffect(() => {
@@ -409,16 +437,20 @@ export default function App() {
         ? createSeededRandom(`3PMB-${getTodayDateKey()}`)
         : () => Math.random();
 
+    const startIdx = gameMode === 'DAILY_CHALLENGE' ? dailyBrief.startLevelIdx : 0;
+    const startClock = gameMode === 'DAILY_CHALLENGE' ? dailyBrief.startClockMinutes : 0;
+    const startCfg = LEVEL_CONFIGS[startIdx] ?? LEVEL_CONFIGS[0];
+
     runRecordedRef.current = false;
     lastClockTickMinRef.current = -1;
-    setLevelIdx(0);
+    setLevelIdx(startIdx);
     setTotalScore(0);
     setP2Score(0);
     setActivePlayer(1);
     setLevelScore(0);
-    setClockMinutes(0);
+    setClockMinutes(startClock);
     setCurrentSpotId(0);
-    setBallsLeftAtSpot(LEVEL_CONFIGS[0].ballsPerSpot);
+    setBallsLeftAtSpot(startCfg.ballsPerSpot);
     setShotsMade(0);
     setShotsTaken(0);
     setP2ShotsMade(0);
@@ -448,7 +480,7 @@ export default function App() {
     nextWeatherRef.current = null;
     gustWarnedRef.current = false;
     setGustWarning(null);
-    setWeather(pickWeatherFromWeights(0, rngRef.current));
+    setWeather(applyDailyWeatherTwist(pickWeatherFromWeights(startIdx, rngRef.current)));
     setPhase('PLAYING');
 
     if (gameMode === 'PASS_AND_PLAY') {
@@ -460,9 +492,9 @@ export default function App() {
       );
     } else if (gameMode === 'DAILY_CHALLENGE') {
       triggerCommentary(
-        'DAILY STREET CHALLENGE! SAME WIND FOR ALL BALLERS!',
+        `DAILY CHALLENGE @ ${dailyBrief.courtTheme.name.toUpperCase()}! ${dailyBrief.twistLabel}!`,
         'emerald',
-        'Welcome to the daily street challenge!'
+        `Welcome to today's daily challenge at ${dailyBrief.courtTheme.name}! Score sixty points from 6 PM before midnight!`
       );
     } else {
       triggerCommentary(
@@ -471,7 +503,14 @@ export default function App() {
         'Welcome to three point mega battle! Beat one hundred before midnight!'
       );
     }
-  }, [focusGameSurface, gameMode, kit.teamName, triggerCommentary]);
+  }, [
+    focusGameSurface,
+    gameMode,
+    kit.teamName,
+    triggerCommentary,
+    dailyBrief,
+    applyDailyWeatherTwist,
+  ]);
 
   const advanceToNextLevel = useCallback(() => {
     const nextIdx = Math.min(LEVEL_CONFIGS.length - 1, levelIdx + 1);
@@ -498,14 +537,14 @@ export default function App() {
     nextWeatherRef.current = null;
     gustWarnedRef.current = false;
     setGustWarning(null);
-    setWeather(pickWeatherFromWeights(nextIdx, rngRef.current));
+    setWeather(applyDailyWeatherTwist(pickWeatherFromWeights(nextIdx, rngRef.current)));
     setPhase('PLAYING');
     triggerCommentary(
       `LEVEL ${nextCfg.level}: ${nextCfg.title}! WATCH THE WIND!`,
       'sky',
       `Level ${nextCfg.level}, ${nextCfg.title}!`
     );
-  }, [levelIdx, focusGameSurface, triggerCommentary]);
+  }, [levelIdx, focusGameSurface, triggerCommentary, applyDailyWeatherTwist]);
 
   // Main real-time loop: 2-minute-per-second clock, weather shifts + 2s gust warnings, and shot meters
   const isModalOpen = showLeaderboard || showAchievements;
@@ -536,7 +575,9 @@ export default function App() {
       const shiftInterval = currentLevelCfg.weatherShiftIntervalSec;
       if (!gustWarnedRef.current && weatherTimerRef.current >= Math.max(1, shiftInterval - 2.2)) {
         gustWarnedRef.current = true;
-        const upcoming = pickWeatherFromWeights(levelIdx, rngRef.current);
+        const upcoming = applyDailyWeatherTwist(
+          pickWeatherFromWeights(levelIdx, rngRef.current)
+        );
         nextWeatherRef.current = upcoming;
         const label =
           upcoming.rain === 'storm'
@@ -551,15 +592,19 @@ export default function App() {
       if (weatherTimerRef.current >= shiftInterval) {
         weatherTimerRef.current = 0;
         gustWarnedRef.current = false;
-        const upcoming = nextWeatherRef.current ?? pickWeatherFromWeights(levelIdx, rngRef.current);
+        const upcoming =
+          nextWeatherRef.current ??
+          applyDailyWeatherTwist(pickWeatherFromWeights(levelIdx, rngRef.current));
         nextWeatherRef.current = null;
         setGustWarning(null);
         setWeather(upcoming);
       }
 
       // 3. Oscillate active meter
+      const dailyBlitzFactor =
+        gameMode === 'DAILY_CHALLENGE' && dailyBrief.twistId === 'BLITZ_CLOCK' ? 1.15 : 1;
       const weatherSpeedFactor =
-        0.92 + weather.rainFactor * 0.12 + (weather.windSpeed / 24) * 0.1;
+        (0.92 + weather.rainFactor * 0.12 + (weather.windSpeed / 24) * 0.1) * dailyBlitzFactor;
 
       if (shotStage === 'POWER') {
         let p =
@@ -659,7 +704,7 @@ export default function App() {
       spotId: currentSpotId,
       power: pwr,
       accuracy: acc,
-      targetZoneWidth: currentLevelCfg.targetZoneWidth,
+      targetZoneWidth: effectiveTargetZoneWidth,
       weather,
       isMoneyBall,
       onFire: isOnFire,
@@ -670,7 +715,7 @@ export default function App() {
     isModalOpen,
     lockedPower,
     currentSpotId,
-    currentLevelCfg.targetZoneWidth,
+    effectiveTargetZoneWidth,
     weather,
     isMoneyBall,
     isOnFire,
@@ -924,13 +969,21 @@ export default function App() {
         };
       });
 
-      // Check Victory (50 PTS in 2P Pass & Play, 100 PTS in Solo/Daily)
-      const winGoal = gameMode === 'PASS_AND_PLAY' ? PASS_PLAY_WIN_SCORE : WIN_SCORE;
+      // Check Victory (50 PTS in 2P Pass & Play, 60 PTS in Daily Challenge, 100 PTS in Solo)
+      const winGoal =
+        gameMode === 'PASS_AND_PLAY'
+          ? PASS_PLAY_WIN_SCORE
+          : gameMode === 'DAILY_CHALLENGE'
+          ? DAILY_WIN_SCORE
+          : WIN_SCORE;
       if (nextScore >= winGoal) {
+        const winnerKit = isP2Turn ? kit2 : kit;
+        const winnerName =
+          winnerKit.teamName.trim() || (isP2Turn ? 'Player 2' : 'Player 1');
         soundEngine.playLevelClear();
         recordRunToLeaderboard(
           true,
-          isP2Turn ? kit2 : kit,
+          winnerKit,
           nextScore,
           clockMinutes,
           currentLevelCfg.level,
@@ -940,6 +993,26 @@ export default function App() {
         );
         setShotStage('RESULT');
         resultTimeoutRef.current = window.setTimeout(() => {
+          soundEngine.playCrowdCheer(true);
+          if (gameMode === 'PASS_AND_PLAY') {
+            triggerCommentary(
+              `CHAMPION! CONGRATULATIONS PLAYER ${isP2Turn ? 2 : 1} (${winnerName})!`,
+              'amber',
+              `Game over! Congratulations to Player ${isP2Turn ? 2 : 1}, ${winnerName}, you are the champion!`
+            );
+          } else if (gameMode === 'DAILY_CHALLENGE') {
+            triggerCommentary(
+              `DAILY CHAMPION! CONGRATULATIONS ${winnerName}!`,
+              'emerald',
+              `Congratulations ${winnerName}! You conquered today's daily challenge!`
+            );
+          } else {
+            triggerCommentary(
+              `MEGA BATTLE CHAMPION! CONGRATULATIONS ${winnerName}!`,
+              'amber',
+              `Congratulations ${winnerName}! You are the three point mega battle champion!`
+            );
+          }
           setPhase('VICTORY');
         }, 650);
         return;
@@ -948,6 +1021,7 @@ export default function App() {
       // Check Level Clear (Solo & Daily modes)
       if (gameMode !== 'PASS_AND_PLAY' && nextLevelScore >= currentLevelCfg.pointsNeeded) {
         soundEngine.playLevelClear();
+        soundEngine.playCrowdCheer(true);
         const levelAccPct = nextLevelTaken > 0 ? (nextLevelMade / nextLevelTaken) * 100 : 0;
         updateAchievements((prev) => {
           const nextP = { ...prev.progress };
@@ -1064,6 +1138,13 @@ export default function App() {
     soundEngine.setVoiceEnabled(next);
   };
 
+  const toggleVoiceGender = () => {
+    const next: CommentaryGender = voiceGender === 'female' ? 'male' : 'female';
+    soundEngine.playButtonClick(next === 'male' ? 520 : 660);
+    setVoiceGender(next);
+    soundEngine.setVoiceGender(next);
+  };
+
   const handleChangeMusicStyle = (style: MusicStyle) => {
     soundEngine.unlock();
     soundEngine.playButtonClick(style === 'hiphop' ? 540 : 680);
@@ -1084,8 +1165,16 @@ export default function App() {
   return (
     <div
       ref={appRootRef}
-      tabIndex={0}
-      onKeyDown={(e) => processGameKeyDown(e.nativeEvent)}
+      tabIndex={phase === 'PLAYING' && !isGameBlocked ? 0 : undefined}
+      onKeyDown={(e) => {
+        if (
+          e.target instanceof HTMLInputElement ||
+          e.target instanceof HTMLTextAreaElement
+        ) {
+          return;
+        }
+        processGameKeyDown(e.nativeEvent);
+      }}
       onPointerDown={() => {
         if (phase === 'PLAYING' && !isGameBlocked) {
           focusGameSurface();
@@ -1189,6 +1278,22 @@ export default function App() {
 
             <button
               type="button"
+              onClick={toggleVoiceGender}
+              aria-label={`Commentary voice: ${voiceGender === 'male' ? 'Male' : 'Female'}. Tap to switch`}
+              title={`Commentary Voice: ${voiceGender === 'male' ? 'Male' : 'Female'} (Tap to switch)`}
+              className={`min-w-[36px] min-h-[38px] px-1.5 border-2 font-pixel text-[8px] flex items-center justify-center cursor-pointer ${
+                voiceOn
+                  ? voiceGender === 'male'
+                    ? 'bg-emerald-950 border-emerald-400/70 text-emerald-300'
+                    : 'bg-sky-950 border-sky-400/70 text-sky-300'
+                  : 'bg-slate-900 border-slate-700 text-slate-500'
+              }`}
+            >
+              {voiceGender === 'male' ? 'M' : 'F'}
+            </button>
+
+            <button
+              type="button"
               onClick={toggleMute}
               aria-label={muted ? 'Unmute Audio' : 'Mute Audio'}
               title={muted ? 'Audio Muted' : 'Audio On'}
@@ -1236,6 +1341,13 @@ export default function App() {
             onChangeBallSkin={setBallSkin}
             musicStyle={musicStyle}
             onChangeMusicStyle={handleChangeMusicStyle}
+            voiceGender={voiceGender}
+            onChangeVoiceGender={(g) => {
+              soundEngine.playButtonClick(g === 'male' ? 520 : 660);
+              setVoiceGender(g);
+              soundEngine.setVoiceGender(g);
+            }}
+            dailyBrief={dailyBrief}
             onStartGame={startNewDay}
             onOpenLeaderboard={() => setShowLeaderboard(true)}
             onOpenAchievements={() => setShowAchievements(true)}
@@ -1261,6 +1373,7 @@ export default function App() {
               onFireShotsLeft={onFireShotsLeft}
               isMoneyBall={isMoneyBall}
               gustWarning={gustWarning}
+              dailyTwistLabel={isDailyChallenge ? dailyBrief.twistLabel : undefined}
               commentaryText={commentary.text}
               commentaryTone={commentary.tone}
             />
@@ -1268,7 +1381,7 @@ export default function App() {
             {/* 16-Bit Outdoor Streetball Court Canvas */}
             <CourtCanvas
               kit={activeKit}
-              courtTheme={courtTheme}
+              courtTheme={activeCourtTheme}
               ballSkin={ballSkin}
               clockMinutes={clockMinutes}
               currentSpotId={currentSpotId}
@@ -1300,7 +1413,7 @@ export default function App() {
               currentSpotId={currentSpotId}
               ballsLeftAtSpot={ballsLeftAtSpot}
               ballsPerSpot={currentLevelCfg.ballsPerSpot}
-              targetZoneWidth={currentLevelCfg.targetZoneWidth}
+              targetZoneWidth={effectiveTargetZoneWidth}
               levelNumber={currentLevelCfg.level}
               isMoneyBall={isMoneyBall}
               onFire={isOnFire}
@@ -1312,9 +1425,9 @@ export default function App() {
         )}
       </main>
 
-      {/* Achievement Unlock Toast */}
+      {/* Achievement Unlock Toast — Top-Center so it never blocks Accuracy or Power controls on iPad */}
       {toastAchievement && (
-        <div className="fixed bottom-4 right-4 z-50 pixel-box p-3 flex items-center gap-3 bg-[#15203b] border-amber-300 max-w-xs">
+        <div className="fixed top-2 left-1/2 -translate-x-1/2 z-50 pointer-events-none pixel-box px-3 py-2 flex items-center gap-2.5 bg-[#15203b] border-amber-300 max-w-xs w-max shadow-2xl">
           <div
             className="w-10 h-10 border-2 border-white flex items-center justify-center shrink-0"
             style={{ backgroundColor: toastAchievement.badgeColor }}
@@ -1578,11 +1691,15 @@ export default function App() {
                 <p className="font-pixel text-xs text-amber-300">
                   {gameMode === 'PASS_AND_PLAY'
                     ? `${PASS_PLAY_WIN_SCORE}+ POINTS VICTORY!`
+                    : gameMode === 'DAILY_CHALLENGE'
+                    ? `${DAILY_WIN_SCORE}+ POINTS DAILY VICTORY!`
                     : '100+ POINTS REACHED!'}
                 </p>
                 <h2 className="font-pixel text-lg text-emerald-400 mt-2">
                   {gameMode === 'PASS_AND_PLAY'
                     ? `${championKit.teamName.trim() || (p2Won ? 'PLAYER 2' : 'PLAYER 1')} WINS!`
+                    : gameMode === 'DAILY_CHALLENGE'
+                    ? 'DAILY CHALLENGE CHAMPION!'
                     : 'MEGA BATTLE CHAMPION!'}
                 </h2>
                 <p className="font-retro text-xl text-slate-200 mt-1">

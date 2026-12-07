@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
-import { Award, Calendar, Flame, Lock, Music, Play, Trophy, Users } from 'lucide-react';
+import { Award, Calendar, Flame, Lock, Mic, Music, Play, Trophy, Users } from 'lucide-react';
 import {
   ACHIEVEMENTS,
   BALL_SKINS,
   COURT_THEMES,
+  DailyChallengeBrief,
   JERSEY_PATTERNS,
   KIT_SWATCHES,
   SHORTS_PATTERNS,
   SKIN_TONES,
 } from '../data/gameData';
-import { MusicStyle, soundEngine } from '../audio/soundEngine';
+import { CommentaryGender, MusicStyle, soundEngine } from '../audio/soundEngine';
 import {
   AchievementProgress,
   BallSkinId,
@@ -32,6 +33,9 @@ interface SetupScreenProps {
   onChangeBallSkin: (skin: BallSkinId) => void;
   musicStyle: MusicStyle;
   onChangeMusicStyle: (style: MusicStyle) => void;
+  voiceGender: CommentaryGender;
+  onChangeVoiceGender: (gender: CommentaryGender) => void;
+  dailyBrief: DailyChallengeBrief;
   onStartGame: () => void;
   onOpenLeaderboard: () => void;
   onOpenAchievements: () => void;
@@ -52,6 +56,9 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   onChangeBallSkin,
   musicStyle,
   onChangeMusicStyle,
+  voiceGender,
+  onChangeVoiceGender,
+  dailyBrief,
   onStartGame,
   onOpenLeaderboard,
   onOpenAchievements,
@@ -134,10 +141,23 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             <Calendar className="w-4 h-4 shrink-0" />
             <div className="text-left">
               <div className="font-pixel text-[9px] sm:text-[10px]">DAILY CHALLENGE</div>
-              <div className="font-retro text-sm leading-none opacity-85">Today&apos;s seeded weather</div>
+              <div className="font-retro text-sm leading-none opacity-85">
+                6 PM Sprint · {dailyBrief.targetScore} PTS · Twist
+              </div>
             </div>
           </button>
         </div>
+
+        {gameMode === 'DAILY_CHALLENGE' && (
+          <div className="mt-3 pixel-box-dark p-2.5 border-emerald-400/80 text-left flex flex-wrap items-center justify-between gap-2">
+            <div className="font-pixel text-[8px] sm:text-[9px] text-emerald-300">
+              DAILY BRIEF ({dailyBrief.dateKey}): {dailyBrief.courtTheme.name.toUpperCase()} · 6:00 PM START · {dailyBrief.targetScore} PTS
+            </div>
+            <div className="font-retro text-base sm:text-lg text-amber-300 leading-none">
+              TWIST [{dailyBrief.twistLabel}]: {dailyBrief.twistDescription}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main 2-Column Setup Grid */}
@@ -178,21 +198,34 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
               </div>
             )}
 
-            <label className="flex flex-col gap-1.5">
-              <span className="font-pixel text-[10px] text-amber-300">
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="team-name-input"
+                className="font-pixel text-[10px] text-amber-300"
+              >
                 {gameMode === 'PASS_AND_PLAY' ? `PLAYER ${activeEditingPlayer} TEAM NAME` : 'TEAM NAME'}
-              </span>
+              </label>
               <input
+                id="team-name-input"
                 type="text"
+                inputMode="text"
+                enterKeyHint="done"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
                 maxLength={16}
                 value={activeKit.teamName}
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchEnd={(e) => e.currentTarget.focus()}
+                onClick={(e) => e.currentTarget.focus()}
                 onChange={(e) =>
                   updateActiveKit({ ...activeKit, teamName: e.target.value.toUpperCase() })
                 }
                 placeholder={activeEditingPlayer === 1 ? 'METRO BALLERS' : 'BROOKLYN KINGS'}
-                className="w-full bg-[#090b12] border-2 border-slate-500 focus:border-amber-400 outline-none px-3 py-2.5 font-pixel text-xs text-white tracking-wider"
+                className="w-full bg-[#090b12] border-2 border-slate-500 focus:border-amber-400 outline-none px-3 py-2 font-retro text-2xl leading-none text-white tracking-wider select-text"
               />
-            </label>
+            </div>
 
             <div className="pixel-box-dark p-4 flex flex-col items-center justify-center relative">
               <span className="font-pixel text-[9px] text-slate-400 mb-2">
@@ -517,44 +550,86 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             </div>
           </div>
 
-          {/* Soundtrack Style Selector */}
-          <div className="pixel-box-dark p-3 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <h2 className="font-pixel text-[10px] text-purple-300 flex items-center gap-1.5">
-                <Music className="w-3.5 h-3.5 shrink-0" />
-                <span>COURT SOUNDTRACK</span>
-              </h2>
-              <span className="font-retro text-sm text-slate-400">Plays with commentary</span>
+          {/* Soundtrack & Commentary Voice Selectors */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="pixel-box-dark p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <h2 className="font-pixel text-[10px] text-purple-300 flex items-center gap-1.5">
+                  <Music className="w-3.5 h-3.5 shrink-0" />
+                  <span>SOUNDTRACK</span>
+                </h2>
+                <span className="font-retro text-sm text-slate-400">Beats</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChangeMusicStyle('arcade')}
+                  className={`min-h-[42px] px-2 py-1.5 border-2 text-left transition-colors cursor-pointer ${
+                    musicStyle === 'arcade'
+                      ? 'bg-amber-400 text-slate-950 border-white'
+                      : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
+                  }`}
+                >
+                  <div className="font-pixel text-[8px]">ARCADE</div>
+                  <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
+                    16-bit synth
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeMusicStyle('hiphop')}
+                  className={`min-h-[42px] px-2 py-1.5 border-2 text-left transition-colors cursor-pointer ${
+                    musicStyle === 'hiphop'
+                      ? 'bg-purple-400 text-slate-950 border-white'
+                      : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
+                  }`}
+                >
+                  <div className="font-pixel text-[8px]">HIP HOP</div>
+                  <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
+                    90s boom-bap
+                  </div>
+                </button>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => onChangeMusicStyle('arcade')}
-                className={`min-h-[42px] px-2.5 py-1.5 border-2 text-left transition-colors cursor-pointer ${
-                  musicStyle === 'arcade'
-                    ? 'bg-amber-400 text-slate-950 border-white'
-                    : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
-                }`}
-              >
-                <div className="font-pixel text-[8px]">16-BIT ARCADE</div>
-                <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
-                  Retro synth chiptune
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeMusicStyle('hiphop')}
-                className={`min-h-[42px] px-2.5 py-1.5 border-2 text-left transition-colors cursor-pointer ${
-                  musicStyle === 'hiphop'
-                    ? 'bg-purple-400 text-slate-950 border-white'
-                    : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
-                }`}
-              >
-                <div className="font-pixel text-[8px]">90s HIP HOP</div>
-                <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
-                  Streetball boom-bap beat
-                </div>
-              </button>
+
+            <div className="pixel-box-dark p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <h2 className="font-pixel text-[10px] text-sky-300 flex items-center gap-1.5">
+                  <Mic className="w-3.5 h-3.5 shrink-0" />
+                  <span>COMMENTARY</span>
+                </h2>
+                <span className="font-retro text-sm text-slate-400">Announcer</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChangeVoiceGender('female')}
+                  className={`min-h-[42px] px-2 py-1.5 border-2 text-left transition-colors cursor-pointer ${
+                    voiceGender === 'female'
+                      ? 'bg-sky-400 text-slate-950 border-white'
+                      : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
+                  }`}
+                >
+                  <div className="font-pixel text-[8px]">FEMALE</div>
+                  <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
+                    Clear US voice
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeVoiceGender('male')}
+                  className={`min-h-[42px] px-2 py-1.5 border-2 text-left transition-colors cursor-pointer ${
+                    voiceGender === 'male'
+                      ? 'bg-emerald-400 text-slate-950 border-white'
+                      : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
+                  }`}
+                >
+                  <div className="font-pixel text-[8px]">MALE</div>
+                  <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
+                    Broadcast guy
+                  </div>
+                </button>
+              </div>
             </div>
           </div>
         </div>

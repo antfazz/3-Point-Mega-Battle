@@ -1,31 +1,51 @@
 export type HapticStyle = 'light' | 'medium' | 'heavy' | 'success' | 'error';
 export type MusicStyle = 'arcade' | 'hiphop';
+export type CommentaryGender = 'female' | 'male';
 
 const MUSIC_STYLE_STORAGE_KEY = '3pmb_music_style_v1';
+const VOICE_GENDER_STORAGE_KEY = '3pmb_voice_gender_v1';
 
-const NATURAL_US_VOICE_HINTS: { hint: string; bonus: number }[] = [
+const FEMALE_NATURAL_HINTS: { hint: string; bonus: number }[] = [
   { hint: 'natural', bonus: 140 },
   { hint: 'neural', bonus: 140 },
   { hint: 'enhanced', bonus: 120 },
   { hint: 'premium', bonus: 120 },
   { hint: 'siri', bonus: 110 },
-  { hint: 'google us english', bonus: 95 },
-  { hint: 'samantha', bonus: 90 },
-  { hint: 'ava', bonus: 88 },
-  { hint: 'aaron', bonus: 85 },
-  { hint: 'allison', bonus: 82 },
-  { hint: 'nicky', bonus: 82 },
-  { hint: 'evan', bonus: 80 },
-  { hint: 'nathan', bonus: 80 },
-  { hint: 'microsoft andrew', bonus: 95 },
-  { hint: 'microsoft brian', bonus: 95 },
-  { hint: 'microsoft aria', bonus: 92 },
-  { hint: 'microsoft jenny', bonus: 92 },
-  { hint: 'microsoft guy', bonus: 90 },
-  { hint: 'microsoft mark', bonus: 88 },
-  { hint: 'microsoft david', bonus: 85 },
-  { hint: 'microsoft zira', bonus: 82 },
-  { hint: 'alex', bonus: 75 },
+  { hint: 'google us english', bonus: 110 },
+  { hint: 'samantha', bonus: 105 },
+  { hint: 'ava', bonus: 100 },
+  { hint: 'allison', bonus: 95 },
+  { hint: 'nicky', bonus: 95 },
+  { hint: 'zoe', bonus: 90 },
+  { hint: 'microsoft aria', bonus: 105 },
+  { hint: 'microsoft jenny', bonus: 105 },
+  { hint: 'microsoft zira', bonus: 95 },
+  { hint: 'microsoft michelle', bonus: 95 },
+  { hint: 'female', bonus: 60 },
+];
+
+const MALE_NATURAL_HINTS: { hint: string; bonus: number }[] = [
+  { hint: 'natural', bonus: 140 },
+  { hint: 'neural', bonus: 140 },
+  { hint: 'enhanced', bonus: 120 },
+  { hint: 'premium', bonus: 120 },
+  { hint: 'siri', bonus: 110 },
+  { hint: 'aaron', bonus: 105 },
+  { hint: 'evan', bonus: 100 },
+  { hint: 'nathan', bonus: 100 },
+  { hint: 'alex', bonus: 95 },
+  { hint: 'tom', bonus: 90 },
+  { hint: 'microsoft andrew', bonus: 105 },
+  { hint: 'microsoft brian', bonus: 105 },
+  { hint: 'microsoft guy', bonus: 100 },
+  { hint: 'microsoft mark', bonus: 98 },
+  { hint: 'microsoft david', bonus: 95 },
+  { hint: 'microsoft christopher', bonus: 95 },
+  { hint: 'microsoft eric', bonus: 95 },
+  { hint: 'microsoft roger', bonus: 95 },
+  { hint: 'microsoft steffan', bonus: 95 },
+  { hint: 'daniel', bonus: 75 },
+  { hint: 'male', bonus: 60 },
 ];
 
 const ROBOTIC_NOVELTY_VOICES = [
@@ -70,12 +90,14 @@ class SoundEngine {
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private crowdGain: GainNode | null = null;
 
   private isMuted = false;
   private isPaused = false;
   private musicEnabled = true;
   private hapticsEnabled = true;
   private voiceEnabled = true;
+  private voiceGender: CommentaryGender = 'female';
   private musicStyle: MusicStyle = 'arcade';
 
   private isMusicPlaying = false;
@@ -95,6 +117,10 @@ class SoundEngine {
         const savedStyle = localStorage.getItem(MUSIC_STYLE_STORAGE_KEY);
         if (savedStyle === 'arcade' || savedStyle === 'hiphop') {
           this.musicStyle = savedStyle;
+        }
+        const savedGender = localStorage.getItem(VOICE_GENDER_STORAGE_KEY);
+        if (savedGender === 'female' || savedGender === 'male') {
+          this.voiceGender = savedGender;
         }
       } catch {
         // ignore storage errors
@@ -146,7 +172,23 @@ class SoundEngine {
         return lang === 'en-us' || lang.startsWith('en-us-');
       });
 
-      const pool = usVoices.length > 0 ? usVoices : cleanEnglishVoices;
+      const wantMale = this.voiceGender === 'male';
+      const preferredHints = wantMale ? MALE_NATURAL_HINTS : FEMALE_NATURAL_HINTS;
+      const oppositeHints = wantMale ? FEMALE_NATURAL_HINTS : MALE_NATURAL_HINTS;
+
+      // For Male: prefer clean en-US male if available, else clean English male so toggle always works
+      const usMatchesGender = usVoices.some((v) =>
+        preferredHints.some(
+          ({ hint, bonus }) => bonus < 110 && (v.name || '').toLowerCase().includes(hint)
+        )
+      );
+      const pool =
+        wantMale && !usMatchesGender && cleanEnglishVoices.length > 0
+          ? cleanEnglishVoices
+          : usVoices.length > 0
+          ? usVoices
+          : cleanEnglishVoices;
+
       let bestVoice: SpeechSynthesisVoice | null = null;
       let bestScore = -9999;
 
@@ -156,15 +198,20 @@ class SoundEngine {
         let score = 0;
 
         if (lang === 'en-us' || lang.startsWith('en-us-')) {
-          score += 50;
+          score += 55;
         }
-        for (const { hint, bonus } of NATURAL_US_VOICE_HINTS) {
+        for (const { hint, bonus } of preferredHints) {
           if (name.includes(hint)) {
             score += bonus;
           }
         }
+        for (const { hint, bonus } of oppositeHints) {
+          if (bonus < 110 && name.includes(hint)) {
+            score -= 120;
+          }
+        }
         if (v.default) {
-          score += 15;
+          score += 10;
         }
 
         if (score > bestScore) {
@@ -224,14 +271,17 @@ class SoundEngine {
       this.masterGain = this.ctx.createGain();
       this.musicGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
+      this.crowdGain = this.ctx.createGain();
 
       // Balanced mix so music stays crisp alongside SFX & concurrent commentary
       this.musicGain.gain.value = 0.36;
       this.sfxGain.gain.value = 0.56;
+      this.crowdGain.gain.value = 1.05;
       this.masterGain.gain.value = this.isEffectivelyMuted() ? 0 : 0.9;
 
       this.musicGain.connect(this.masterGain);
       this.sfxGain.connect(this.masterGain);
+      this.crowdGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended' && !this.isBackgrounded && !this.isPaused) {
@@ -359,6 +409,22 @@ class SoundEngine {
 
   public getVoiceEnabled(): boolean {
     return this.voiceEnabled;
+  }
+
+  public setVoiceGender(gender: CommentaryGender): void {
+    if (this.voiceGender === gender) return;
+    this.voiceGender = gender;
+    this.cachedVoice = null;
+    try {
+      localStorage.setItem(VOICE_GENDER_STORAGE_KEY, gender);
+    } catch {
+      // ignore
+    }
+    this.refreshVoiceSelection();
+  }
+
+  public getVoiceGender(): CommentaryGender {
+    return this.voiceGender;
   }
 
   public setIntensity(level: number): void {
@@ -1127,72 +1193,93 @@ class SoundEngine {
 
   public playCrowdCheer(big = false): void {
     const ctx = this.ensureContext();
-    if (!ctx || !this.sfxGain || this.isEffectivelyMuted()) return;
-    const now = ctx.currentTime;
-    const dur = big ? 1.15 : 0.72;
+    const out = this.crowdGain ?? this.sfxGain;
+    if (!ctx || !out || this.isEffectivelyMuted()) return;
+    // Slight delay (+75ms) so net swish lands first and the stadium crowd erupts right after
+    const startAt = ctx.currentTime + 0.075;
+    const dur = big ? 1.65 : 0.95;
 
+    // 1. Multi-formant stadium crowd roar ("YEEEAAAHHH!")
     const bufferSize = Math.floor(ctx.sampleRate * dur);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
       const t = i / bufferSize;
-      const env = Math.sin(Math.pow(t, 0.45) * Math.PI);
-      data[i] = (Math.random() * 2 - 1) * env;
+      const attack = Math.min(1, t * 7);
+      const decay = Math.pow(Math.max(0, 1 - t), 0.72);
+      const ripple = 0.85 + 0.15 * Math.sin(t * Math.PI * 14);
+      data[i] = (Math.random() * 2 - 1) * attack * decay * ripple;
     }
-    const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1050, now);
-    filter.frequency.linearRampToValueAtTime(big ? 1950 : 1450, now + dur * 0.4);
-    filter.Q.value = 0.55;
+    const formants = [
+      { freq: 480, endFreq: big ? 680 : 540, q: 1.1, vol: big ? 0.52 : 0.34 },
+      { freq: 1080, endFreq: big ? 1650 : 1280, q: 0.9, vol: big ? 0.68 : 0.42 },
+      { freq: 2150, endFreq: big ? 2800 : 2300, q: 1.2, vol: big ? 0.42 : 0.24 },
+    ];
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(big ? 0.92 : 0.62, now);
-    gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+    for (const f of formants) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
 
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.sfxGain);
-    noise.start(now);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(f.freq, startAt);
+      bp.frequency.linearRampToValueAtTime(f.endFreq, startAt + dur * 0.42);
+      bp.Q.value = f.q;
 
-    const clapCount = big ? 5 : 3;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(f.vol, startAt);
+      g.gain.exponentialRampToValueAtTime(0.01, startAt + dur);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(out);
+      src.start(startAt);
+    }
+
+    // 2. Staggered organic crowd applause / hand-claps
+    const clapCount = big ? 13 : 6;
     for (let c = 0; c < clapCount; c++) {
-      const clapStart = now + 0.05 + c * 0.11;
-      const clapLen = Math.floor(ctx.sampleRate * 0.055);
+      const jitter = ((c * 37) % 10) * 0.004;
+      const clapStart = startAt + 0.03 + c * (big ? 0.095 : 0.11) + jitter;
+      const clapLen = Math.floor(ctx.sampleRate * 0.06);
       const cBuf = ctx.createBuffer(1, clapLen, ctx.sampleRate);
       const cData = cBuf.getChannelData(0);
       for (let j = 0; j < clapLen; j++) {
-        cData[j] = (Math.random() * 2 - 1) * Math.exp(-j / (clapLen * 0.35));
+        cData[j] = (Math.random() * 2 - 1) * Math.exp(-j / (clapLen * 0.32));
       }
       const cSrc = ctx.createBufferSource();
       cSrc.buffer = cBuf;
       const cFilt = ctx.createBiquadFilter();
-      cFilt.type = 'highpass';
-      cFilt.frequency.value = 1100;
+      cFilt.type = 'bandpass';
+      cFilt.frequency.value = 1550 + (c % 4) * 320;
+      cFilt.Q.value = 0.85;
       const cGain = ctx.createGain();
-      cGain.gain.setValueAtTime(big ? 0.48 : 0.32, clapStart);
-      cGain.gain.exponentialRampToValueAtTime(0.005, clapStart + 0.055);
+      cGain.gain.setValueAtTime(big ? 0.54 : 0.34, clapStart);
+      cGain.gain.exponentialRampToValueAtTime(0.005, clapStart + 0.06);
       cSrc.connect(cFilt);
       cFilt.connect(cGain);
-      cGain.connect(this.sfxGain);
+      cGain.connect(out);
       cSrc.start(clapStart);
     }
 
+    // 3. Crowd "WOOO!" cheer whoop on impressive shots
     if (big) {
-      [523.25, 659.25, 783.99].forEach((freq) => {
+      [587.33, 783.99, 1046.5].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq * 0.96, now + 0.04);
-        osc.frequency.linearRampToValueAtTime(freq, now + 0.18);
-        g.gain.setValueAtTime(0.11, now + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        const t0 = startAt + idx * 0.05;
+        osc.frequency.setValueAtTime(freq * 0.82, t0);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.12, t0 + 0.18);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.94, t0 + 0.42);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.14, t0 + 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.45);
         osc.connect(g);
-        g.connect(this.sfxGain!);
-        osc.start(now + 0.04);
-        osc.stop(now + 0.46);
+        g.connect(out);
+        osc.start(t0);
+        osc.stop(t0 + 0.47);
       });
     }
   }

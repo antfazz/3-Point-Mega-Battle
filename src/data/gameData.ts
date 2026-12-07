@@ -15,6 +15,7 @@ import {
 export const TOTAL_GAME_MINUTES = 720; // 12:00 PM -> 12:00 AM
 export const IN_GAME_MINUTES_PER_REAL_SECOND = 2; // 2 minutes per real-time second
 export const WIN_SCORE = 100;
+export const DAILY_WIN_SCORE = 60;
 export const PASS_PLAY_WIN_SCORE = 50;
 export const POINTS_PER_BASKET = 3;
 export const MONEY_BALL_POINTS = 6;
@@ -110,12 +111,12 @@ export const LEVEL_CONFIGS: LevelConfig[] = [
     pointsNeeded: 12,
     cumulativeTarget: 12,
     ballsPerSpot: 5,
-    powerSpeed: 40,
-    accuracySpeed: 44,
-    targetZoneWidth: 38,
-    maxWind: 5,
-    rainWeights: { clear: 0.85, drizzle: 0.15, rain: 0, storm: 0 },
-    weatherShiftIntervalSec: 20,
+    powerSpeed: 48,
+    accuracySpeed: 53,
+    targetZoneWidth: 30,
+    maxWind: 7,
+    rainWeights: { clear: 0.78, drizzle: 0.22, rain: 0, storm: 0 },
+    weatherShiftIntervalSec: 16,
   },
   {
     level: 2,
@@ -123,12 +124,12 @@ export const LEVEL_CONFIGS: LevelConfig[] = [
     pointsNeeded: 15,
     cumulativeTarget: 27,
     ballsPerSpot: 5,
-    powerSpeed: 56,
-    accuracySpeed: 62,
-    targetZoneWidth: 30,
-    maxWind: 10,
-    rainWeights: { clear: 0.5, drizzle: 0.35, rain: 0.15, storm: 0 },
-    weatherShiftIntervalSec: 15,
+    powerSpeed: 67,
+    accuracySpeed: 74,
+    targetZoneWidth: 24,
+    maxWind: 12,
+    rainWeights: { clear: 0.45, drizzle: 0.35, rain: 0.2, storm: 0 },
+    weatherShiftIntervalSec: 13,
   },
   {
     level: 3,
@@ -136,12 +137,12 @@ export const LEVEL_CONFIGS: LevelConfig[] = [
     pointsNeeded: 21,
     cumulativeTarget: 48,
     ballsPerSpot: 5,
-    powerSpeed: 74,
-    accuracySpeed: 80,
-    targetZoneWidth: 22,
-    maxWind: 15,
-    rainWeights: { clear: 0.3, drizzle: 0.35, rain: 0.3, storm: 0.05 },
-    weatherShiftIntervalSec: 12,
+    powerSpeed: 86,
+    accuracySpeed: 94,
+    targetZoneWidth: 18,
+    maxWind: 17,
+    rainWeights: { clear: 0.25, drizzle: 0.35, rain: 0.32, storm: 0.08 },
+    weatherShiftIntervalSec: 11,
   },
   {
     level: 4,
@@ -149,12 +150,12 @@ export const LEVEL_CONFIGS: LevelConfig[] = [
     pointsNeeded: 24,
     cumulativeTarget: 72,
     ballsPerSpot: 5,
-    powerSpeed: 94,
-    accuracySpeed: 102,
-    targetZoneWidth: 16,
-    maxWind: 20,
-    rainWeights: { clear: 0.15, drizzle: 0.25, rain: 0.4, storm: 0.2 },
-    weatherShiftIntervalSec: 10,
+    powerSpeed: 106,
+    accuracySpeed: 115,
+    targetZoneWidth: 14,
+    maxWind: 21,
+    rainWeights: { clear: 0.12, drizzle: 0.25, rain: 0.4, storm: 0.23 },
+    weatherShiftIntervalSec: 9,
   },
   {
     level: 5,
@@ -162,11 +163,11 @@ export const LEVEL_CONFIGS: LevelConfig[] = [
     pointsNeeded: 30,
     cumulativeTarget: 102,
     ballsPerSpot: 5,
-    powerSpeed: 116,
-    accuracySpeed: 124,
-    targetZoneWidth: 11,
-    maxWind: 24,
-    rainWeights: { clear: 0.1, drizzle: 0.2, rain: 0.35, storm: 0.35 },
+    powerSpeed: 124,
+    accuracySpeed: 132,
+    targetZoneWidth: 10,
+    maxWind: 25,
+    rainWeights: { clear: 0.08, drizzle: 0.18, rain: 0.36, storm: 0.38 },
     weatherShiftIntervalSec: 8,
   },
 ];
@@ -296,6 +297,63 @@ export function createSeededRandom(seedStr: string): () => number {
     let t = Math.imul(h ^ (h >>> 15), 1 | h);
     t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export type DailyTwistId = 'DOUBLE_MONEY' | 'GALE_GAUNTLET' | 'SNIPER_NIGHT' | 'BLITZ_CLOCK';
+
+export interface DailyChallengeBrief {
+  dateKey: string;
+  courtTheme: CourtThemeDef;
+  startLevelIdx: number;
+  startClockMinutes: number;
+  targetScore: number;
+  twistId: DailyTwistId;
+  twistLabel: string;
+  twistDescription: string;
+}
+
+const DAILY_TWISTS: {
+  id: DailyTwistId;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: 'DOUBLE_MONEY',
+    label: 'DOUBLE MONEY',
+    description: 'Last 2 balls on every rack are 6-PT Money Balls!',
+  },
+  {
+    id: 'GALE_GAUNTLET',
+    label: 'GALE GAUNTLET',
+    description: '+6 MPH extra street wind on every shot!',
+  },
+  {
+    id: 'SNIPER_NIGHT',
+    label: 'SNIPER NIGHT',
+    description: 'Tighter green zone (-4%) with high-stakes dusk winds!',
+  },
+  {
+    id: 'BLITZ_CLOCK',
+    label: 'BLITZ TEMPO',
+    description: '15% faster shot meters in a 6 PM sprint to 60 PTS!',
+  },
+];
+
+export function getDailyChallengeBrief(dateKey = getTodayDateKey()): DailyChallengeBrief {
+  const rng = createSeededRandom(`DAILY-BRIEF-${dateKey}`);
+  const courtIdx = Math.floor(rng() * COURT_THEMES.length);
+  const twistIdx = Math.floor(rng() * DAILY_TWISTS.length);
+  const twist = DAILY_TWISTS[twistIdx] ?? DAILY_TWISTS[0];
+  return {
+    dateKey,
+    courtTheme: COURT_THEMES[courtIdx] ?? COURT_THEMES[0],
+    startLevelIdx: 2, // Starts at Level 3 (6:00 PM Golden Hour Gusts)
+    startClockMinutes: 360, // 6:00 PM -> 6 hours to Midnight
+    targetScore: DAILY_WIN_SCORE,
+    twistId: twist.id,
+    twistLabel: twist.label,
+    twistDescription: twist.description,
   };
 }
 
