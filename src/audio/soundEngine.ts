@@ -1,4 +1,73 @@
 export type HapticStyle = 'light' | 'medium' | 'heavy' | 'success' | 'error';
+export type MusicStyle = 'arcade' | 'hiphop';
+
+const MUSIC_STYLE_STORAGE_KEY = '3pmb_music_style_v1';
+
+const MALE_VOICE_HINTS = [
+  'aaron',
+  'alex',
+  'fred',
+  'reed',
+  'rocko',
+  'eddy',
+  'evan',
+  'nathan',
+  'tom',
+  'bruce',
+  'ralph',
+  'junior',
+  'albert',
+  'grandpa',
+  'david',
+  'mark',
+  'guy',
+  'andrew',
+  'brian',
+  'eric',
+  'roger',
+  'steffan',
+  'christopher',
+  'davis',
+  'jason',
+  'tony',
+  'jacob',
+  'brandon',
+  'ryan',
+  'male',
+  'man',
+];
+
+const FEMALE_VOICE_HINTS = [
+  'samantha',
+  'victoria',
+  'kathy',
+  'allison',
+  'ava',
+  'susan',
+  'zoe',
+  'nicky',
+  'sandy',
+  'shelley',
+  'karen',
+  'catherine',
+  'kate',
+  'serena',
+  'martha',
+  'moira',
+  'tessa',
+  'fiona',
+  'zira',
+  'jenny',
+  'aria',
+  'michelle',
+  'ana',
+  'monica',
+  'joana',
+  'emma',
+  'female',
+  'woman',
+  'google us english',
+];
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -10,33 +79,153 @@ class SoundEngine {
   private musicEnabled = true;
   private hapticsEnabled = true;
   private voiceEnabled = true;
+  private musicStyle: MusicStyle = 'arcade';
 
   private isMusicPlaying = false;
+  private isBackgrounded = false;
+  private resumeMusicOnReturn = false;
   private stepIndex = 0;
   private timerId: number | null = null;
   private intensity = 0; // 0 = chill, 1 = standard, 2 = hot, 3 = urgent midnight
   private victoryMode = false;
   private onFireBoost = false;
+  private cachedMaleVoice: SpeechSynthesisVoice | null = null;
+
+  constructor() {
+    if (typeof window !== 'undefined') {
+      try {
+        const savedStyle = localStorage.getItem(MUSIC_STYLE_STORAGE_KEY);
+        if (savedStyle === 'arcade' || savedStyle === 'hiphop') {
+          this.musicStyle = savedStyle;
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') {
+            this.handleBackgroundPause();
+          } else if (document.visibilityState === 'visible') {
+            this.handleForegroundResume();
+          }
+        });
+      }
+
+      window.addEventListener('pagehide', () => this.handleBackgroundPause());
+      window.addEventListener('freeze', () => this.handleBackgroundPause());
+      window.addEventListener('beforeunload', () => this.handleBackgroundPause());
+      window.addEventListener('pageshow', () => this.handleForegroundResume());
+
+      if ('speechSynthesis' in window) {
+        this.refreshVoiceSelection();
+        try {
+          window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+            this.refreshVoiceSelection();
+          });
+        } catch {
+          // ignore if voiceschanged listener unsupported
+        }
+      }
+    }
+  }
+
+  private refreshVoiceSelection(): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices || voices.length === 0) return;
+
+      let bestVoice: SpeechSynthesisVoice | null = null;
+      let bestScore = -9999;
+
+      for (const v of voices) {
+        const lang = (v.lang || '').toLowerCase().replace('_', '-');
+        const name = (v.name || '').toLowerCase();
+
+        if (!lang.startsWith('en')) continue;
+
+        let score = 0;
+        if (lang === 'en-us' || lang.startsWith('en-us-')) {
+          score += 60;
+        } else {
+          score -= 25;
+        }
+
+        if (MALE_VOICE_HINTS.some((hint) => name.includes(hint))) {
+          score += 50;
+        }
+        if (FEMALE_VOICE_HINTS.some((hint) => name.includes(hint))) {
+          score -= 80;
+        }
+        if (v.localService) {
+          score += 5;
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestVoice = v;
+        }
+      }
+
+      this.cachedMaleVoice = bestVoice;
+    } catch {
+      // ignore voice enumeration errors
+    }
+  }
+
+  private handleBackgroundPause(): void {
+    this.isBackgrounded = true;
+    this.resumeMusicOnReturn = this.isMusicPlaying || this.resumeMusicOnReturn;
+    this.stopMusic();
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  private handleForegroundResume(): void {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    this.isBackgrounded = false;
+    if (this.ctx && this.ctx.state === 'suspended' && !this.isMuted) {
+      this.ctx.resume().catch(() => {});
+    }
+    if (this.resumeMusicOnReturn && this.musicEnabled && !this.isMuted) {
+      this.resumeMusicOnReturn = false;
+      this.startMusic();
+    }
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
       this.musicGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
 
-      this.musicGain.gain.value = 0.22;
-      this.sfxGain.gain.value = 0.58;
+      // Balanced mix so music stays crisp alongside SFX & concurrent commentary
+      this.musicGain.gain.value = 0.36;
+      this.sfxGain.gain.value = 0.56;
       this.masterGain.gain.value = this.isMuted ? 0 : 0.9;
 
       this.musicGain.connect(this.masterGain);
       this.sfxGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' && !this.isBackgrounded) {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -67,6 +256,7 @@ class SoundEngine {
   public setMusicEnabled(enabled: boolean): void {
     this.musicEnabled = enabled;
     if (!enabled) {
+      this.resumeMusicOnReturn = false;
       this.stopMusic();
     } else {
       this.startMusic();
@@ -75,6 +265,25 @@ class SoundEngine {
 
   public getMusicEnabled(): boolean {
     return this.musicEnabled;
+  }
+
+  public setMusicStyle(style: MusicStyle): void {
+    if (this.musicStyle === style) return;
+    this.musicStyle = style;
+    this.stepIndex = 0;
+    try {
+      localStorage.setItem(MUSIC_STYLE_STORAGE_KEY, style);
+    } catch {
+      // ignore storage errors
+    }
+    if (this.isMusicPlaying) {
+      this.stopMusic();
+      this.startMusic();
+    }
+  }
+
+  public getMusicStyle(): MusicStyle {
+    return this.musicStyle;
   }
 
   public setHapticsEnabled(enabled: boolean): void {
@@ -123,7 +332,6 @@ class SoundEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.sfxGain || this.isMuted) return;
     const now = ctx.currentTime;
-    // Triumphant 16-bit brass/square championship fanfare: C5-C5-C5-E5-G5-C6!
     const notes = [523.25, 523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5];
     const times = [0, 0.11, 0.22, 0.34, 0.48, 0.68, 0.82];
     const durs = [0.09, 0.09, 0.1, 0.12, 0.18, 0.12, 0.55];
@@ -173,21 +381,47 @@ class SoundEngine {
   }
 
   public startMusic(): void {
-    if (!this.musicEnabled || this.isMusicPlaying) return;
+    if (!this.musicEnabled || this.isMusicPlaying || this.isBackgrounded) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     this.isMusicPlaying = true;
     const scheduleNext = () => {
-      if (!this.isMusicPlaying || !this.musicEnabled) return;
-      this.playMusicStep(this.stepIndex);
+      if (!this.isMusicPlaying || !this.musicEnabled || this.isBackgrounded) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        this.handleBackgroundPause();
+        return;
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+
+      const currentStep = this.stepIndex;
+      this.playMusicStep(currentStep);
       this.stepIndex = (this.stepIndex + 1) % 32;
 
-      const bpmByIntensity = [110, 122, 134, 146];
-      const baseBpm = bpmByIntensity[this.intensity] ?? 122;
-      const bpm = this.victoryMode ? 128 : baseBpm + (this.onFireBoost ? 8 : 0);
-      const sixteenthMs = (60 / bpm / 4) * 1000;
-      this.timerId = window.setTimeout(scheduleNext, sixteenthMs);
+      let bpm: number;
+      if (this.victoryMode) {
+        bpm = 128;
+      } else if (this.musicStyle === 'hiphop') {
+        const hipHopBpm = [90, 94, 98, 104];
+        bpm = (hipHopBpm[this.intensity] ?? 94) + (this.onFireBoost ? 6 : 0);
+      } else {
+        const arcadeBpm = [110, 122, 134, 146];
+        bpm = (arcadeBpm[this.intensity] ?? 122) + (this.onFireBoost ? 8 : 0);
+      }
+
+      const baseSixteenthMs = (60 / bpm / 4) * 1000;
+      // Subtle boom-bap swing on 16th notes in hip-hop mode
+      const swingMs =
+        this.musicStyle === 'hiphop' && !this.victoryMode
+          ? currentStep % 2 === 0
+            ? baseSixteenthMs * 1.14
+            : baseSixteenthMs * 0.86
+          : baseSixteenthMs;
+
+      this.timerId = window.setTimeout(scheduleNext, swingMs);
     };
     scheduleNext();
   }
@@ -210,7 +444,18 @@ class SoundEngine {
       return;
     }
 
-    // Cheesy 16-bit upbeat C-minor / F-major / G-major arcade streetball loop (32 16th-notes = 2 bars)
+    if (this.musicStyle === 'hiphop') {
+      this.playHipHopStep(step, now);
+      return;
+    }
+
+    this.playArcadeStep(step, now);
+  }
+
+  private playArcadeStep(step: number, now: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain) return;
+
     const bassPattern = [
       36, 0, 36, 48, 36, 0, 39, 0,
       41, 0, 41, 53, 43, 0, 46, 43,
@@ -251,14 +496,13 @@ class SoundEngine {
       osc.stop(now + 0.15);
     }
 
-    // 2. Cheesy square lead melody
+    // 2. Square lead melody
     const leadNote = leadPattern[step];
     if (leadNote > 0) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'square';
       osc.frequency.setValueAtTime(this.midiToFreq(leadNote), now);
-      // subtle vibrato-style pitch bend for 16-bit cheese
       osc.frequency.linearRampToValueAtTime(this.midiToFreq(leadNote) * 1.006, now + 0.08);
       gain.gain.setValueAtTime(0.11, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
@@ -268,7 +512,7 @@ class SoundEngine {
       osc.stop(now + 0.19);
     }
 
-    // 3. Cheesy brass chord stabs (intensity >= 1)
+    // 3. Brass chord stabs (intensity >= 1)
     if (this.intensity >= 1 && brassChords[step]) {
       for (const note of brassChords[step]) {
         const osc = ctx.createOscillator();
@@ -299,7 +543,7 @@ class SoundEngine {
       osc.stop(now + 0.09);
     }
 
-    // 5. Drum machine (kick on 0, 4, 8, 12... snare on 4, 12, hats)
+    // 5. Drum machine
     if (step % 4 === 0) {
       this.playDrumKick(now);
     }
@@ -311,11 +555,201 @@ class SoundEngine {
     }
   }
 
+  private playHipHopStep(step: number, now: number): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain) return;
+
+    // 90s Streetball Boom-Bap in F Minor (32 16th-note groove = 2 bars)
+    const subBassPattern = [
+      29, 0, 0, 41, 0, 0, 29, 0,
+      0, 0, 32, 0, 34, 0, 36, 0,
+      29, 0, 0, 41, 0, 0, 32, 0,
+      34, 0, 36, 0, 39, 0, 36, 34,
+    ];
+
+    const rhodesChords: Record<number, number[]> = {
+      0: [53, 56, 60, 63], // Fm7
+      6: [53, 56, 60, 63],
+      12: [49, 53, 56, 60], // Dbmaj7
+      16: [53, 56, 60, 63], // Fm7
+      22: [58, 61, 65, 68], // Bbm7
+      28: [60, 64, 67, 70], // C7
+    };
+
+    const gFunkPluck = [
+      77, 0, 0, 75, 0, 72, 0, 0,
+      75, 0, 77, 0, 80, 0, 0, 0,
+      77, 0, 0, 75, 0, 72, 75, 0,
+      72, 0, 70, 0, 68, 0, 72, 0,
+    ];
+
+    // 1. Deep 808 / Moog Sub-Bass
+    const bassNote = subBassPattern[step];
+    if (bassNote > 0) {
+      const subOsc = ctx.createOscillator();
+      const gritOsc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(this.midiToFreq(bassNote), now);
+      gritOsc.type = 'sawtooth';
+      gritOsc.frequency.setValueAtTime(this.midiToFreq(bassNote + 12), now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(340, now);
+      filter.Q.value = 2.2;
+
+      gain.gain.setValueAtTime(0.36, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      subOsc.connect(gain);
+      gritOsc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.musicGain);
+
+      subOsc.start(now);
+      gritOsc.start(now);
+      subOsc.stop(now + 0.3);
+      gritOsc.stop(now + 0.3);
+    }
+
+    // 2. Soulful Electric Rhodes Chords
+    const chord = rhodesChords[step];
+    if (chord) {
+      const dur = step === 12 || step === 28 ? 0.34 : 0.22;
+      for (const note of chord) {
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(this.midiToFreq(note), now);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1250, now);
+        gain.gain.setValueAtTime(0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+    }
+
+    // 3. West-Coast / Streetball Synth Whistle Lead (when intensity >= 1)
+    const pluck = gFunkPluck[step];
+    if (pluck > 0 && (this.intensity >= 1 || step % 4 === 0)) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(this.midiToFreq(pluck) * 0.985, now);
+      osc.frequency.exponentialRampToValueAtTime(this.midiToFreq(pluck), now + 0.04);
+      gain.gain.setValueAtTime(this.intensity >= 2 ? 0.11 : 0.075, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(this.musicGain);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    }
+
+    // 4. Boom-Bap Drum Pattern (syncopated kicks, crisp backbeat snare/clap, swung hats)
+    const kickSteps =
+      this.intensity >= 2 ? [0, 6, 10, 14, 16, 22, 26, 30] : [0, 6, 10, 16, 22, 26];
+    if (kickSteps.includes(step)) {
+      this.playBoomBapKick(now);
+    }
+
+    if (step === 4 || step === 12 || step === 20 || step === 28) {
+      this.playBoomBapSnare(now);
+    }
+
+    if (step === 14 || step === 30) {
+      this.playOpenHat(now);
+    } else if (step % 2 === 0 || (this.intensity >= 2 && (step === 11 || step === 27))) {
+      this.playDrumHat(now, step % 4 === 0 ? 0.05 : 0.032);
+    }
+  }
+
+  private playBoomBapKick(now: number): void {
+    if (!this.ctx || !this.musicGain) return;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(128, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.13);
+    gain.gain.setValueAtTime(0.46, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(gain);
+    gain.connect(this.musicGain);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+
+  private playBoomBapSnare(now: number): void {
+    if (!this.ctx || !this.musicGain) return;
+    const bufferSize = Math.floor(this.ctx.sampleRate * 0.14);
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1850;
+    filter.Q.value = 0.85;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.24, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.musicGain);
+    noise.start(now);
+
+    // Body punch
+    const osc = this.ctx.createOscillator();
+    const oGain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(195, now);
+    osc.frequency.exponentialRampToValueAtTime(92, now + 0.06);
+    oGain.gain.setValueAtTime(0.18, now);
+    oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(oGain);
+    oGain.connect(this.musicGain);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  private playOpenHat(now: number): void {
+    if (!this.ctx || !this.musicGain) return;
+    const bufferSize = Math.floor(this.ctx.sampleRate * 0.11);
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+    }
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 7000;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.musicGain);
+    noise.start(now);
+  }
+
   private playVictoryMusicStep(step: number, now: number): void {
     if (!this.ctx || !this.musicGain) return;
     const ctx = this.ctx;
 
-    // Bright C-Major / F-Major / G-Major 16-bit championship victory parade melody
     const bass = [
       48, 0, 48, 60, 48, 0, 52, 0,
       53, 0, 53, 65, 55, 0, 59, 55,
@@ -358,7 +792,6 @@ class SoundEngine {
       osc.stop(now + 0.21);
     }
 
-    // Sparkling celebratory arpeggio
     const arpOsc = ctx.createOscillator();
     const arpGain = ctx.createGain();
     arpOsc.type = 'square';
@@ -464,7 +897,6 @@ class SoundEngine {
     if (!ctx || !this.sfxGain || this.isMuted) return;
     const now = ctx.currentTime;
 
-    // 16-bit rising whoosh
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
@@ -483,7 +915,6 @@ class SoundEngine {
     if (!ctx || !this.sfxGain || this.isMuted) return;
     const now = ctx.currentTime;
 
-    // Crisp net swish burst
     const bufferSize = Math.floor(ctx.sampleRate * 0.22);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -509,7 +940,6 @@ class SoundEngine {
     gain.connect(this.sfxGain);
     noise.start(now);
 
-    // Bright 16-bit score chime
     [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
@@ -547,7 +977,6 @@ class SoundEngine {
     if (!ctx || !this.sfxGain || this.isMuted) return;
     const now = ctx.currentTime;
 
-    // Metallic rim clank
     [340, 515].forEach((freq) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -612,7 +1041,10 @@ class SoundEngine {
       osc.type = 'square';
       osc.frequency.setValueAtTime(freq, now + times[i]);
       g.gain.setValueAtTime(0.16, now + times[i]);
-      g.gain.exponentialRampToValueAtTime(0.001, now + times[i] + (i === notes.length - 1 ? 0.35 : 0.12));
+      g.gain.exponentialRampToValueAtTime(
+        0.001,
+        now + times[i] + (i === notes.length - 1 ? 0.35 : 0.12)
+      );
       osc.connect(g);
       g.connect(this.sfxGain!);
       osc.start(now + times[i]);
@@ -645,7 +1077,6 @@ class SoundEngine {
     const now = ctx.currentTime;
     const dur = big ? 1.15 : 0.72;
 
-    // 1. Rich crowd roar body (filtered noise swell)
     const bufferSize = Math.floor(ctx.sampleRate * dur);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -672,7 +1103,6 @@ class SoundEngine {
     gain.connect(this.sfxGain);
     noise.start(now);
 
-    // 2. Rhythmic crowd claps burst
     const clapCount = big ? 5 : 3;
     for (let c = 0; c < clapCount; c++) {
       const clapStart = now + 0.05 + c * 0.11;
@@ -696,7 +1126,6 @@ class SoundEngine {
       cSrc.start(clapStart);
     }
 
-    // 3. Stadium hype cheer chord swell on big makes
     if (big) {
       [523.25, 659.25, 783.99].forEach((freq) => {
         const osc = ctx.createOscillator();
@@ -720,7 +1149,6 @@ class SoundEngine {
     const now = ctx.currentTime;
     const dur = 0.48;
 
-    // Audible crowd "AAAAWWWH!" breathy groan
     const bufferSize = Math.floor(ctx.sampleRate * dur);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
@@ -781,15 +1209,38 @@ class SoundEngine {
   }
 
   public speakCommentary(text: string): void {
-    if (this.isMuted || !this.voiceEnabled) return;
+    if (this.isMuted || !this.voiceEnabled || this.isBackgrounded) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel();
+      if (!this.cachedMaleVoice) {
+        this.refreshVoiceSelection();
+      }
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+
       const utter = new SpeechSynthesisUtterance(text);
-      utter.rate = 1.15;
-      utter.pitch = 1.05;
-      utter.volume = 0.95;
+      utter.lang = 'en-US';
+      if (this.cachedMaleVoice) {
+        utter.voice = this.cachedMaleVoice;
+      }
+      // Deep energetic American male announcer voice balanced so music stays audible concurrently
+      utter.rate = 1.08;
+      utter.pitch = 0.84;
+      utter.volume = 0.56;
+
+      const keepAudioRunning = () => {
+        if (this.ctx && this.ctx.state === 'suspended' && !this.isBackgrounded) {
+          this.ctx.resume().catch(() => {});
+        }
+      };
+
+      utter.onstart = keepAudioRunning;
+      utter.onend = keepAudioRunning;
+
       window.speechSynthesis.speak(utter);
+      keepAudioRunning();
+      window.setTimeout(keepAudioRunning, 80);
     } catch {
       // Ignore speech synthesis errors on restricted platforms
     }

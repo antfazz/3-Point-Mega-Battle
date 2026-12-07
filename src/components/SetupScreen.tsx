@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, Calendar, Flame, Lock, Play, Trophy, Users } from 'lucide-react';
+import { Award, Calendar, Flame, Lock, Music, Play, Trophy, Users } from 'lucide-react';
 import {
   ACHIEVEMENTS,
   BALL_SKINS,
@@ -9,7 +9,7 @@ import {
   SHORTS_PATTERNS,
   SKIN_TONES,
 } from '../data/gameData';
-import { soundEngine } from '../audio/soundEngine';
+import { MusicStyle, soundEngine } from '../audio/soundEngine';
 import {
   AchievementProgress,
   BallSkinId,
@@ -30,6 +30,8 @@ interface SetupScreenProps {
   onChangeCourtTheme: (theme: CourtThemeId) => void;
   ballSkin: BallSkinId;
   onChangeBallSkin: (skin: BallSkinId) => void;
+  musicStyle: MusicStyle;
+  onChangeMusicStyle: (style: MusicStyle) => void;
   onStartGame: () => void;
   onOpenLeaderboard: () => void;
   onOpenAchievements: () => void;
@@ -48,6 +50,8 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   onChangeCourtTheme,
   ballSkin,
   onChangeBallSkin,
+  musicStyle,
+  onChangeMusicStyle,
   onStartGame,
   onOpenLeaderboard,
   onOpenAchievements,
@@ -510,6 +514,47 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   );
                 })}
               </div>
+            </div>
+          </div>
+
+          {/* Soundtrack Style Selector */}
+          <div className="pixel-box-dark p-3 flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h2 className="font-pixel text-[10px] text-purple-300 flex items-center gap-1.5">
+                <Music className="w-3.5 h-3.5 shrink-0" />
+                <span>COURT SOUNDTRACK</span>
+              </h2>
+              <span className="font-retro text-sm text-slate-400">Plays with commentary</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeMusicStyle('arcade')}
+                className={`min-h-[42px] px-2.5 py-1.5 border-2 text-left transition-colors cursor-pointer ${
+                  musicStyle === 'arcade'
+                    ? 'bg-amber-400 text-slate-950 border-white'
+                    : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
+                }`}
+              >
+                <div className="font-pixel text-[8px]">16-BIT ARCADE</div>
+                <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
+                  Retro synth chiptune
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeMusicStyle('hiphop')}
+                className={`min-h-[42px] px-2.5 py-1.5 border-2 text-left transition-colors cursor-pointer ${
+                  musicStyle === 'hiphop'
+                    ? 'bg-purple-400 text-slate-950 border-white'
+                    : 'bg-[#161b2e] text-slate-200 border-slate-600 hover:border-slate-400'
+                }`}
+              >
+                <div className="font-pixel text-[8px]">90s HIP HOP</div>
+                <div className="font-retro text-sm leading-none opacity-85 mt-0.5">
+                  Streetball boom-bap beat
+                </div>
+              </button>
             </div>
           </div>
         </div>

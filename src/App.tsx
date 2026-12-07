@@ -4,6 +4,7 @@ import {
   Flame,
   Mic,
   MicOff,
+  Music,
   Pause,
   Play,
   RotateCcw,
@@ -14,11 +15,13 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { soundEngine } from './audio/soundEngine';
+import { MusicStyle, soundEngine } from './audio/soundEngine';
 import { AchievementsModal } from './components/AchievementsModal';
 import { CourtCanvas, PendingShotPayload } from './components/CourtCanvas';
 import { LeaderboardModal } from './components/LeaderboardModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { PixelPlayerPreview } from './components/PixelPlayerPreview';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { ScoreboardBanner } from './components/ScoreboardBanner';
 import { SetupScreen } from './components/SetupScreen';
 import { ShotControls } from './components/ShotControls';
@@ -166,6 +169,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [hapticsOn, setHapticsOn] = useState(true);
   const [voiceOn, setVoiceOn] = useState(true);
+  const [musicStyle, setMusicStyle] = useState<MusicStyle>(() => soundEngine.getMusicStyle());
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showAchievements, setShowAchievements] = useState(false);
 
@@ -292,6 +296,17 @@ export default function App() {
     }
     soundEngine.setIntensity(intensity);
   }, [phase, levelIdx, clockMinutes, activeStreak, isOnFire]);
+
+  // Pause active game clock when device is locked/closed or browser tab is hidden
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden' && phase === 'PLAYING') {
+        setPhase('PAUSED');
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [phase]);
 
   // Final-hour clock heartbeat tick SFX (11:00 PM -> 12:00 AM)
   useEffect(() => {
@@ -1048,6 +1063,13 @@ export default function App() {
     soundEngine.setVoiceEnabled(next);
   };
 
+  const handleChangeMusicStyle = (style: MusicStyle) => {
+    soundEngine.unlock();
+    soundEngine.playButtonClick(style === 'hiphop' ? 540 : 680);
+    setMusicStyle(style);
+    soundEngine.setMusicStyle(style);
+  };
+
   const unlockedBadgesCount = Object.keys(achProgress.unlockedAt).length;
 
   // Victory details for either 1P or 2P
@@ -1133,6 +1155,25 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() =>
+                handleChangeMusicStyle(musicStyle === 'arcade' ? 'hiphop' : 'arcade')
+              }
+              aria-label={`Music style: ${musicStyle === 'hiphop' ? 'Hip Hop' : '16-Bit Arcade'}. Tap to switch`}
+              title={`Music: ${musicStyle === 'hiphop' ? 'Hip Hop' : '16-Bit Arcade'} (Tap to switch)`}
+              className={`min-w-[40px] min-h-[38px] px-2 border-2 flex items-center justify-center gap-1 cursor-pointer ${
+                musicStyle === 'hiphop'
+                  ? 'bg-purple-900/80 border-purple-400 text-purple-200'
+                  : 'bg-slate-800 border-amber-400/70 text-amber-300'
+              }`}
+            >
+              <Music className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline font-pixel text-[8px] whitespace-nowrap">
+                {musicStyle === 'hiphop' ? 'HIP HOP' : 'ARCADE'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={toggleVoice}
               aria-label={voiceOn ? 'Mute Announcer Voice' : 'Enable Announcer Voice'}
               title={voiceOn ? 'Announcer Voice On' : 'Announcer Voice Off'}
@@ -1158,6 +1199,8 @@ export default function App() {
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
+
+            <PWAInstallButton />
 
             {phase === 'PLAYING' && (
               <button
@@ -1190,6 +1233,8 @@ export default function App() {
             onChangeCourtTheme={setCourtTheme}
             ballSkin={ballSkin}
             onChangeBallSkin={setBallSkin}
+            musicStyle={musicStyle}
+            onChangeMusicStyle={handleChangeMusicStyle}
             onStartGame={startNewDay}
             onOpenLeaderboard={() => setShowLeaderboard(true)}
             onOpenAchievements={() => setShowAchievements(true)}
@@ -1606,6 +1651,8 @@ export default function App() {
           onClose={() => setShowAchievements(false)}
         />
       )}
+
+      <OfflineIndicator />
     </div>
   );
 }

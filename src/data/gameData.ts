@@ -82,10 +82,10 @@ export const DEFAULT_P2_KIT: TeamKit = {
 };
 
 export const COURT_THEMES: CourtThemeDef[] = [
-  { id: 'park', name: 'Metro Blacktop', subtitle: 'Classic city playground', unlockBadgesRequired: 0 },
-  { id: 'beach', name: 'Venice Sunset', subtitle: 'Palms & ocean blacktop', unlockBadgesRequired: 2 },
-  { id: 'rooftop', name: 'Skyline Cage', subtitle: 'High-rise chain cage', unlockBadgesRequired: 4 },
-  { id: 'neon', name: 'Neon Alley', subtitle: 'Electric midnight court', unlockBadgesRequired: 6 },
+  { id: 'park', name: 'North Tce', subtitle: 'City boulevard blacktop', unlockBadgesRequired: 0 },
+  { id: 'beach', name: 'Glenelg', subtitle: 'Palms & ocean sunset', unlockBadgesRequired: 2 },
+  { id: 'rooftop', name: 'Rundle Mall', subtitle: 'High-rise city cage', unlockBadgesRequired: 4 },
+  { id: 'neon', name: 'Hindley St', subtitle: 'Electric midnight court', unlockBadgesRequired: 6 },
 ];
 
 export const BALL_SKINS: BallSkinDef[] = [
