@@ -3,70 +3,66 @@ export type MusicStyle = 'arcade' | 'hiphop';
 
 const MUSIC_STYLE_STORAGE_KEY = '3pmb_music_style_v1';
 
-const MALE_VOICE_HINTS = [
-  'aaron',
-  'alex',
+const NATURAL_US_VOICE_HINTS: { hint: string; bonus: number }[] = [
+  { hint: 'natural', bonus: 140 },
+  { hint: 'neural', bonus: 140 },
+  { hint: 'enhanced', bonus: 120 },
+  { hint: 'premium', bonus: 120 },
+  { hint: 'siri', bonus: 110 },
+  { hint: 'google us english', bonus: 95 },
+  { hint: 'samantha', bonus: 90 },
+  { hint: 'ava', bonus: 88 },
+  { hint: 'aaron', bonus: 85 },
+  { hint: 'allison', bonus: 82 },
+  { hint: 'nicky', bonus: 82 },
+  { hint: 'evan', bonus: 80 },
+  { hint: 'nathan', bonus: 80 },
+  { hint: 'microsoft andrew', bonus: 95 },
+  { hint: 'microsoft brian', bonus: 95 },
+  { hint: 'microsoft aria', bonus: 92 },
+  { hint: 'microsoft jenny', bonus: 92 },
+  { hint: 'microsoft guy', bonus: 90 },
+  { hint: 'microsoft mark', bonus: 88 },
+  { hint: 'microsoft david', bonus: 85 },
+  { hint: 'microsoft zira', bonus: 82 },
+  { hint: 'alex', bonus: 75 },
+];
+
+const ROBOTIC_NOVELTY_VOICES = [
   'fred',
   'reed',
   'rocko',
   'eddy',
-  'evan',
-  'nathan',
-  'tom',
-  'bruce',
-  'ralph',
-  'junior',
-  'albert',
-  'grandpa',
-  'david',
-  'mark',
-  'guy',
-  'andrew',
-  'brian',
-  'eric',
-  'roger',
-  'steffan',
-  'christopher',
-  'davis',
-  'jason',
-  'tony',
-  'jacob',
-  'brandon',
-  'ryan',
-  'male',
-  'man',
-];
-
-const FEMALE_VOICE_HINTS = [
-  'samantha',
-  'victoria',
-  'kathy',
-  'allison',
-  'ava',
-  'susan',
-  'zoe',
-  'nicky',
   'sandy',
   'shelley',
-  'karen',
-  'catherine',
-  'kate',
-  'serena',
-  'martha',
-  'moira',
-  'tessa',
-  'fiona',
-  'zira',
-  'jenny',
-  'aria',
-  'michelle',
-  'ana',
-  'monica',
-  'joana',
-  'emma',
-  'female',
-  'woman',
-  'google us english',
+  'grandpa',
+  'grandma',
+  'albert',
+  'ralph',
+  'junior',
+  'bruce',
+  'kathy',
+  'agnes',
+  'princess',
+  'vicki',
+  'deranged',
+  'hysterical',
+  'zarvox',
+  'trinoids',
+  'boing',
+  'bubbles',
+  'bells',
+  'cellos',
+  'bad news',
+  'good news',
+  'organ',
+  'whisper',
+  'wobble',
+  'superstar',
+  'jester',
+  'bahh',
+  'eloquence',
+  'espeak',
 ];
 
 class SoundEngine {
@@ -89,7 +85,7 @@ class SoundEngine {
   private intensity = 0; // 0 = chill, 1 = standard, 2 = hot, 3 = urgent midnight
   private victoryMode = false;
   private onFireBoost = false;
-  private cachedMaleVoice: SpeechSynthesisVoice | null = null;
+  private cachedVoice: SpeechSynthesisVoice | null = null;
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -136,30 +132,37 @@ class SoundEngine {
       const voices = window.speechSynthesis.getVoices();
       if (!voices || voices.length === 0) return;
 
+      const cleanEnglishVoices = voices.filter((v) => {
+        const lang = (v.lang || '').toLowerCase().replace('_', '-');
+        const name = (v.name || '').toLowerCase();
+        if (!lang.startsWith('en')) return false;
+        return !ROBOTIC_NOVELTY_VOICES.some((bad) => name.includes(bad));
+      });
+
+      const usVoices = cleanEnglishVoices.filter((v) => {
+        const lang = (v.lang || '').toLowerCase().replace('_', '-');
+        return lang === 'en-us' || lang.startsWith('en-us-');
+      });
+
+      const pool = usVoices.length > 0 ? usVoices : cleanEnglishVoices;
       let bestVoice: SpeechSynthesisVoice | null = null;
       let bestScore = -9999;
 
-      for (const v of voices) {
+      for (const v of pool) {
         const lang = (v.lang || '').toLowerCase().replace('_', '-');
         const name = (v.name || '').toLowerCase();
-
-        if (!lang.startsWith('en')) continue;
-
         let score = 0;
-        if (lang === 'en-us' || lang.startsWith('en-us-')) {
-          score += 60;
-        } else {
-          score -= 25;
-        }
 
-        if (MALE_VOICE_HINTS.some((hint) => name.includes(hint))) {
+        if (lang === 'en-us' || lang.startsWith('en-us-')) {
           score += 50;
         }
-        if (FEMALE_VOICE_HINTS.some((hint) => name.includes(hint))) {
-          score -= 80;
+        for (const { hint, bonus } of NATURAL_US_VOICE_HINTS) {
+          if (name.includes(hint)) {
+            score += bonus;
+          }
         }
-        if (v.localService) {
-          score += 5;
+        if (v.default) {
+          score += 15;
         }
 
         if (score > bestScore) {
@@ -168,7 +171,7 @@ class SoundEngine {
         }
       }
 
-      this.cachedMaleVoice = bestVoice;
+      this.cachedVoice = bestVoice;
     } catch {
       // ignore voice enumeration errors
     }
@@ -1212,7 +1215,7 @@ class SoundEngine {
     if (this.isMuted || !this.voiceEnabled || this.isBackgrounded) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
-      if (!this.cachedMaleVoice) {
+      if (!this.cachedVoice) {
         this.refreshVoiceSelection();
       }
       if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
@@ -1221,13 +1224,13 @@ class SoundEngine {
 
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'en-US';
-      if (this.cachedMaleVoice) {
-        utter.voice = this.cachedMaleVoice;
+      if (this.cachedVoice) {
+        utter.voice = this.cachedVoice;
       }
-      // Deep energetic American male announcer voice balanced so music stays audible concurrently
-      utter.rate = 1.08;
-      utter.pitch = 0.84;
-      utter.volume = 0.56;
+      // Natural pitch & rate prevent robotic/garbled formant distortion on iPad and desktop
+      utter.rate = 1.0;
+      utter.pitch = 1.0;
+      utter.volume = 0.62;
 
       const keepAudioRunning = () => {
         if (this.ctx && this.ctx.state === 'suspended' && !this.isBackgrounded) {
