@@ -1,0 +1,6 @@
+{
+  "name": "3-Point Mega Battle",
+  "description": "16-bit outdoor streetball 3-point shooting arcade game with dynamic weather, kit customizer, midnight clock challenge, local leaderboards, and achievements.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
